@@ -27,19 +27,31 @@ spring:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
   cloud.discovery.client.composite-indicator.enabled: false
 
+#registry:
+#  type: zookeeper
+#  zookeeper:
+#    namespace: dolphinscheduler
+#    connect-string: localhost:2181
+#    retry-policy:
+#      base-sleep-time: 1s
+#      max-sleep: 3s
+#      max-retries: 5
+#    session-timeout: 60s
+#    connection-timeout: 15s
+#    block-until-connected: 15s
+#    digest: ~
 registry:
-  type: zookeeper
-  zookeeper:
-    namespace: dolphinscheduler
-    connect-string: localhost:2181
-    retry-policy:
-      base-sleep-time: 1s
-      max-sleep: 3s
-      max-retries: 5
-    session-timeout: 60s
-    connection-timeout: 15s
-    block-until-connected: 15s
-    digest: ~
+  type: jdbc
+  heartbeat-refresh-interval: 3s
+  session-timeout: 60s
+  hikari-config:
+    jdbc-url: jdbc:mysql://127.0.0.1:3306/dolphinscheduler
+    username: root
+    password: 123456
+    maximum-pool-size: 5
+    connection-timeout: 9000
+    idle-timeout: 600000
+
 
 worker:
   # worker listener port

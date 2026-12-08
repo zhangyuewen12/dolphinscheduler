@@ -60,7 +60,6 @@ public class WorkflowExecution implements IWorkflowExecution {
 
     @Override
     public void stop() {
-        getWorkflowEventBus().publish(WorkflowStopLifecycleEvent.of(this));
     }
 
     @Override

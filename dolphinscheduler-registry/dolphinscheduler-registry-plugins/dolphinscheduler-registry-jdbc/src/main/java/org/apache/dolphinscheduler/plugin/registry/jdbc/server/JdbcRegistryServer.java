@@ -274,10 +274,15 @@ public class JdbcRegistryServer implements IJdbcRegistryServer {
         }
         // remove the client which is already dead from the registry, and remove it's related data and lock.
         final List<JdbcRegistryClientHeartbeatDTO> jdbcRegistryClients = jdbcRegistryClientRepository.queryAll();
+        final Set<Long> aliveJdbcRegistryClientIds = this.jdbcRegistryClients.stream()
+                .map(IJdbcRegistryClient::getJdbcRegistryClientIdentify)
+                .map(JdbcRegistryClientIdentify::getClientId)
+                .collect(Collectors.toSet());
         final Set<Long> deadJdbcRegistryClientIds = jdbcRegistryClients
                 .stream()
                 .filter(JdbcRegistryClientHeartbeatDTO::isDead)
                 .map(JdbcRegistryClientHeartbeatDTO::getId)
+                .filter(id -> !aliveJdbcRegistryClientIds.contains(id))
                 .collect(Collectors.toSet());
         doPurgeJdbcRegistryClientInDB(deadJdbcRegistryClientIds);
 
@@ -287,6 +292,7 @@ public class JdbcRegistryServer implements IJdbcRegistryServer {
                 .map(JdbcRegistryClientHeartbeatDTO::getId)
                 .filter(id -> !deadJdbcRegistryClientIds.contains(id))
                 .collect(Collectors.toSet());
+        existJdbcRegistryClientIds.addAll(aliveJdbcRegistryClientIds);
         jdbcRegistryDataManager.getAllJdbcRegistryData()
                 .stream()
                 .filter(jdbcRegistryDataDTO -> !existJdbcRegistryClientIds.contains(jdbcRegistryDataDTO.getClientId()))
@@ -339,10 +345,13 @@ public class JdbcRegistryServer implements IJdbcRegistryServer {
                             jdbcRegistryClient.getJdbcRegistryClientIdentify().getClientId());
                     continue;
                 }
-                JdbcRegistryClientHeartbeatDTO clone = jdbcRegistryClientHeartbeatDTO.clone();
-                clone.setLastHeartbeatTime(now);
-                jdbcRegistryClientRepository.updateById(jdbcRegistryClientHeartbeatDTO);
-                jdbcRegistryClientHeartbeatDTO.setLastHeartbeatTime(clone.getLastHeartbeatTime());
+                jdbcRegistryClientHeartbeatDTO.setLastHeartbeatTime(now);
+                boolean updated = jdbcRegistryClientRepository.updateById(jdbcRegistryClientHeartbeatDTO);
+                if (!updated) {
+                    log.warn("The client {} heartbeat is not found in registry, will register again",
+                            jdbcRegistryClient.getJdbcRegistryClientIdentify().getClientId());
+                    jdbcRegistryClientRepository.insert(jdbcRegistryClientHeartbeatDTO);
+                }
             }
             if (jdbcRegistryServerState == JdbcRegistryServerState.SUSPENDED) {
                 jdbcRegistryServerState = JdbcRegistryServerState.STARTED;

@@ -82,7 +82,7 @@ build {
   provisioner "shell" {
     inline = [
       "sudo yum remove -y java",
-      "sudo yum install -y java-1.8.0-amazon-corretto.x86_64",
+      "sudo yum install -y java-17-amazon-corretto-headless.x86_64",
       "echo 'export JAVA_HOME=/etc/alternatives/jre' | sudo tee /etc/profile.d/java_home.sh",
       "sudo mkdir -p /opt/dolphinscheduler",
       "sudo tar zxvf /home/ec2-user/dolphinscheduler.tar.gz --strip-components 1 -C /opt/dolphinscheduler",

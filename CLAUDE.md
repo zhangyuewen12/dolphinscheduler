@@ -159,3 +159,17 @@ A **user** hits the UI, which calls the API server. The API server writes to the
 - GitHub issues: https://github.com/apache/dolphinscheduler/issues
 - Python SDK: https://dolphinscheduler.apache.org/python/main/index.html
 - Contribution guide: [`docs/docs/en/contribute/join/contribute.md`](docs/docs/en/contribute/join/contribute.md)
+
+## Agent skills
+
+### Issue tracker
+
+Use GitHub Issues in `zhangyuewen12/dolphinscheduler`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Use a single-context layout. See `docs/agents/domain.md`.

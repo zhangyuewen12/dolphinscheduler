@@ -26,6 +26,7 @@ interface LoginRes {
 }
 
 interface OAuth2Provider {
+  adminPassword?: boolean
   clientId: string
   redirectUri: string
   provider: string

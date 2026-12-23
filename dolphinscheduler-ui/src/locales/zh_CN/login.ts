@@ -22,6 +22,12 @@ export default {
   userPassword: '密码',
   userPassword_tips: '请输入密码',
   login: '登录',
+  githubSessionFailed: 'GitHub 授权已返回，登录会话加载失败，请重试。',
+  backToLogin: '返回登录方式',
+  requestTimeout: '请求超时，请重试。',
+  githubDenied: 'GitHub 授权已取消或被拒绝，请重试或选择管理员登录。',
+  githubLogin: '使用 GitHub 登录',
+  adminLogin: '管理员登录',
   loginWithOAuth2: '通过OAuth2登录',
   ssoLogin: '单点登录'
 }

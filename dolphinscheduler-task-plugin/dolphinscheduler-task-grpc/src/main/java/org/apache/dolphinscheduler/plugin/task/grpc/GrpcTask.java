@@ -71,8 +71,8 @@ public class GrpcTask extends AbstractTask {
 
     @Override
     public void handle(TaskCallBack taskCallBack) throws TaskException {
+        ManagedChannel channel = null;
         try {
-            ManagedChannel channel;
             if (grpcParameters.getChannelCredentialType() == GrpcCredentialType.TLS_DEFAULT) {
                 TlsChannelCredentials creds = (TlsChannelCredentials) TlsChannelCredentials.create();
                 channel = GrpcDynamicService.ChannelFactory.createChannel(grpcParameters.getUrl(), creds);
@@ -91,6 +91,10 @@ public class GrpcTask extends AbstractTask {
             return;
         } catch (Exception e) {
             throw new GrpcTaskException("gRPC handle exception:", e);
+        } finally {
+            if (channel != null) {
+                channel.shutdownNow();
+            }
         }
         validateResponse(Status.OK);
     }

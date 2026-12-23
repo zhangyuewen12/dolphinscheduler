@@ -47,8 +47,7 @@ public class KyuubiDataSourceProcessorTest {
         Map<String, String> other = new HashMap<>();
         other.put("serverTimezone", "Asia/Shanghai");
         kyuubiDatasourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(kyuubiDatasourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(kyuubiDatasourceParamDTO));
     }
 
     @Test

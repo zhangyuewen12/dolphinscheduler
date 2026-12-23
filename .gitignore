@@ -4,6 +4,7 @@
 .zip
 .gz
 .DS_Store
+.github/
 .target
 .idea/
 !.idea/icon.png

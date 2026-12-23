@@ -359,16 +359,14 @@ public class CuringParamsServiceImplTest {
 
     @Test
     public void testPreBuildBusinessParams_withScheduleTime() {
-        // 1234567890 ms since epoch = 1970-01-15T06:56:07Z
         WorkflowInstance workflowInstance = new WorkflowInstance();
-        workflowInstance.setScheduleTime(new Date(1234567890L));
+        workflowInstance.setScheduleTime(DateUtils.stringToDate("1970-01-15 06:56:07"));
 
         Map<String, Property> result = curingParamsServiceImpl.preBuildBusinessParams(workflowInstance);
 
         Assertions.assertTrue(MapUtils.isNotEmpty(result));
         Assertions.assertEquals(1, result.size());
         Assertions.assertTrue(result.containsKey(DateConstants.PARAMETER_DATETIME));
-        // Expect UTC time string
         Assertions.assertEquals("19700115065607", result.get(DateConstants.PARAMETER_DATETIME).getValue());
     }
 

@@ -54,8 +54,7 @@ public class DataSourceUtilsTest {
         other.put("queryTimeout", "-1");
         other.put("characterEncoding", "utf8");
         verticaDatasourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(verticaDatasourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(verticaDatasourceParamDTO));
     }
 
     @Test

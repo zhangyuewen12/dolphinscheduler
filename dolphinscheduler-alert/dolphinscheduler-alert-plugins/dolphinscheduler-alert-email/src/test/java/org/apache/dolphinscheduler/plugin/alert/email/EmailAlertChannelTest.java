@@ -30,6 +30,9 @@ import org.apache.dolphinscheduler.spi.params.base.Validate;
 import org.apache.dolphinscheduler.spi.params.input.InputParam;
 import org.apache.dolphinscheduler.spi.params.radio.RadioParam;
 
+import org.apache.commons.mail.EmailException;
+import org.apache.commons.mail.HtmlEmail;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,11 +40,13 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
+import org.mockito.Mockito;
 
 public class EmailAlertChannelTest {
 
     @Test
-    public void testProcess() {
+    public void testProcess() throws EmailException {
         EmailAlertChannel emailAlertChannel = new EmailAlertChannel();
         LinkedHashMap<String, Object> map1 = new LinkedHashMap<>();
         map1.put("mysql service name", "mysql200");
@@ -64,22 +69,26 @@ public class EmailAlertChannelTest {
         Map<String, String> paramsMap = PluginParamsTransfer.getPluginParamsMap(getEmailAlertParams());
 
         alertInfo.setAlertParams(paramsMap);
-        AlertResult alertResult = emailAlertChannel.process(alertInfo);
-        Assertions.assertNotNull(alertResult);
-        Assertions.assertFalse(alertResult.isSuccess());
+        try (MockedConstruction<HtmlEmail> emails = Mockito.mockConstruction(HtmlEmail.class,
+                (email, context) -> Mockito.when(email.send()).thenThrow(new EmailException("SMTP unavailable")))) {
+            AlertResult alertResult = emailAlertChannel.process(alertInfo);
+            Assertions.assertFalse(alertResult.isSuccess());
+            Assertions.assertEquals("alert send error.", alertResult.getMessage());
+            Mockito.verify(emails.constructed().get(0)).send();
+        }
     }
 
     public String getEmailAlertParams() {
         List<PluginParams> paramsList = new ArrayList<>();
         InputParam receivesParam =
                 InputParam.newBuilder(MailParamsConstants.NAME_PLUGIN_DEFAULT_EMAIL_RECEIVERS, "receivers")
-                        .setValue("540957506@qq.com")
+                        .setValue("receiver@example.invalid")
                         .addValidate(Validate.newBuilder().setRequired(true).build())
                         .build();
 
         InputParam mailSmtpHost = InputParam.newBuilder(MailParamsConstants.NAME_MAIL_SMTP_HOST, "smtp.host")
                 .addValidate(Validate.newBuilder().setRequired(true).build())
-                .setValue("smtp.126.com")
+                .setValue("smtp.example.invalid")
                 .build();
 
         InputParam mailSmtpPort = InputParam.newBuilder(MailParamsConstants.NAME_MAIL_SMTP_PORT, "smtp.port")
@@ -91,7 +100,7 @@ public class EmailAlertChannelTest {
 
         InputParam mailSender = InputParam.newBuilder(MailParamsConstants.NAME_MAIL_SENDER, "sender")
                 .addValidate(Validate.newBuilder().setRequired(true).build())
-                .setValue("dolphinscheduler@126.com")
+                .setValue("sender@example.invalid")
                 .build();
 
         RadioParam enableSmtpAuth = RadioParam.newBuilder(MailParamsConstants.NAME_MAIL_SMTP_AUTH, "smtp.auth")
@@ -103,7 +112,7 @@ public class EmailAlertChannelTest {
 
         InputParam mailUser = InputParam.newBuilder(MailParamsConstants.NAME_MAIL_USER, "user")
                 .setPlaceholder("if enable use authentication, you need input user")
-                .setValue("dolphinscheduler@126.com")
+                .setValue("sender@example.invalid")
                 .build();
 
         InputParam mailPassword = InputParam.newBuilder(MailParamsConstants.NAME_MAIL_PASSWD, "passwd")
@@ -127,7 +136,7 @@ public class EmailAlertChannelTest {
 
         InputParam sslTrust = InputParam.newBuilder(MailParamsConstants.NAME_MAIL_SMTP_SSL_TRUST, "smtp.ssl.trust")
                 .addValidate(Validate.newBuilder().setRequired(true).build())
-                .setValue("smtp.126.com")
+                .setValue("smtp.example.invalid")
                 .build();
 
         List<ParamsOptions> emailShowTypeList = new ArrayList<>();

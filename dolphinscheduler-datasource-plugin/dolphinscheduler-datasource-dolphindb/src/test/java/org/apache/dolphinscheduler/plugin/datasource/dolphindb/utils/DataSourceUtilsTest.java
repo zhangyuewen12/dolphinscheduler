@@ -53,8 +53,7 @@ public class DataSourceUtilsTest {
         other.put("queryTimeout", "-1");
         other.put("characterEncoding", "utf8");
         paramDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(paramDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(paramDTO));
     }
 
     @Test

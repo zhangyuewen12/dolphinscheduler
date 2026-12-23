@@ -19,8 +19,6 @@ package org.apache.dolphinscheduler.plugin.task.grpc;
 
 import static org.apache.dolphinscheduler.plugin.task.api.TaskConstants.EXIT_CODE_FAILURE;
 import static org.apache.dolphinscheduler.plugin.task.api.TaskConstants.EXIT_CODE_SUCCESS;
-import static org.mockito.AdditionalAnswers.delegatesTo;
-import static org.mockito.Mockito.mock;
 
 import org.apache.dolphinscheduler.plugin.task.api.TaskExecutionContext;
 import org.apache.dolphinscheduler.plugin.task.api.enums.DataType;
@@ -41,7 +39,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -71,29 +68,24 @@ import io.grpc.stub.StreamObserver;
 public class GrpcTaskTest {
 
     private TaskTesterGrpc.TaskTesterImplBase serviceImpl =
-            mock(TaskTesterGrpc.TaskTesterImplBase.class, delegatesTo(
-                    new TaskTesterGrpc.TaskTesterImplBase() {
+            new TaskTesterGrpc.TaskTesterImplBase() {
 
-                        @Override
-                        public void testOK(StringRequest request, StreamObserver<StringReply> respObserver) {
-                            StringReply reply =
-                                    StringReply.newBuilder().setMessage("test reply: " + request.getUsername()).build();
-                            respObserver.onNext(reply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testOK(StringRequest request, StreamObserver<StringReply> respObserver) {
+                    StringReply reply =
+                            StringReply.newBuilder().setMessage("test reply: " + request.getUsername()).build();
+                    respObserver.onNext(reply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testUNIMPLEMENTED(StringRequest request, StreamObserver<StringReply> respObserver) {
-                            respObserver.onError(new StatusRuntimeException(Status.UNIMPLEMENTED));
-                            respObserver.onCompleted();
-                        }
-                    }));
+                @Override
+                public void testUNIMPLEMENTED(StringRequest request, StreamObserver<StringReply> respObserver) {
+                    respObserver.onError(new StatusRuntimeException(Status.UNIMPLEMENTED));
+                }
+            };
 
-    private ExecutorService executor = Executors.newFixedThreadPool(2);
-    private Server server = Grpc.newServerBuilderForPort(0, InsecureServerCredentials.create())
-            .executor(executor)
-            .addService(serviceImpl)
-            .build();
+    private ExecutorService executor;
+    private Server server;
     private int serverPort = 0;
 
     @BeforeEach
@@ -103,18 +95,6 @@ public class GrpcTaskTest {
                 .executor(executor)
                 .addService(serviceImpl)
                 .build();
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            try {
-                if (server != null) {
-                    server.shutdown().awaitTermination(30, TimeUnit.SECONDS);
-                }
-            } catch (InterruptedException e) {
-                server.shutdownNow();
-                e.printStackTrace(System.err);
-            } finally {
-                executor.shutdown();
-            }
-        }));
         server.start();
         serverPort = server.getPort();
     }

@@ -25,23 +25,22 @@ import org.apache.dolphinscheduler.dao.entity.User;
 
 import java.security.MessageDigest;
 
-import javax.servlet.http.HttpServletRequest;
-
 import lombok.NonNull;
 
-import org.casbin.casdoor.entity.CasdoorUser;
-import org.casbin.casdoor.service.CasdoorAuthService;
+import org.casbin.casdoor.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 public class CasdoorAuthenticator extends AbstractSsoAuthenticator {
 
     @Autowired
     private UsersService usersService;
     @Autowired
-    private CasdoorAuthService casdoorAuthService;
+    private AuthService casdoorAuthService;
     @Value("${casdoor.redirect-url}")
     private String redirectUrl;
     @Value("${security.authentication.casdoor.user.admin:#{null}}")
@@ -64,14 +63,14 @@ public class CasdoorAuthenticator extends AbstractSsoAuthenticator {
         }
 
         String token = casdoorAuthService.getOAuthToken(code, userName);
-        CasdoorUser casdoorUser = casdoorAuthService.parseJwtToken(token);
+        org.casbin.casdoor.entity.User casdoorUser = casdoorAuthService.parseJwtToken(token);
         User user = null;
-        if (casdoorUser.getName() != null) {
+        if (casdoorUser.name != null) {
             // check if user exist
-            user = usersService.getUserByUserName(casdoorUser.getName());
+            user = usersService.getUserByUserName(casdoorUser.name);
             if (user == null) {
-                user = usersService.createUser(getUserType(casdoorUser.getName()), casdoorUser.getName(),
-                        casdoorUser.getEmail());
+                user = usersService.createUser(getUserType(casdoorUser.name), casdoorUser.name,
+                        casdoorUser.email);
             }
         }
         return user;

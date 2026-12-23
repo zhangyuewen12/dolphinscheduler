@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -49,7 +49,7 @@ public class ResourcesControllerTest extends AbstractControllerTest {
 
     private static final Logger logger = LoggerFactory.getLogger(ResourcesControllerTest.class);
 
-    @MockBean(name = "resourcesServiceImpl")
+    @MockitoBean(name = "resourcesServiceImpl")
     private ResourcesService resourcesService;
 
     @Test

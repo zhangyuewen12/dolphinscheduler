@@ -37,8 +37,8 @@ import java.util.Collections;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -48,7 +48,7 @@ public class UiPluginControllerTest extends AbstractControllerTest {
     private static final PluginType pluginType = PluginType.ALERT;
     private static final int pluginId = 1;
 
-    @MockBean(name = "uiPluginService")
+    @MockitoBean(name = "uiPluginService")
     private UiPluginService uiPluginService;
 
     @Test

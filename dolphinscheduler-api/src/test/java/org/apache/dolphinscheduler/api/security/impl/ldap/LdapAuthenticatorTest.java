@@ -36,8 +36,6 @@ import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.servlet.http.HttpServletRequest;
-
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,8 +45,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @TestPropertySource(properties = {
         "security.authentication.type=LDAP",
@@ -69,9 +69,9 @@ public class LdapAuthenticatorTest extends AbstractControllerTest {
     private static Logger logger = LoggerFactory.getLogger(LdapAuthenticatorTest.class);
     @Autowired
     protected AutowireCapableBeanFactory beanFactory;
-    @MockBean(name = "ldapService")
+    @MockitoBean(name = "ldapService")
     private LdapService ldapService;
-    @MockBean(name = "sessionServiceImpl")
+    @MockitoBean(name = "sessionServiceImpl")
     private SessionService sessionService;
     @Spy
     private UsersService usersService;

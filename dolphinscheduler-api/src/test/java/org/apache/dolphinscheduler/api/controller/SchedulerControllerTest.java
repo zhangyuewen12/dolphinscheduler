@@ -45,8 +45,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -57,7 +57,7 @@ public class SchedulerControllerTest extends AbstractControllerTest {
 
     private static final Logger logger = LoggerFactory.getLogger(SchedulerControllerTest.class);
 
-    @MockBean(name = "schedulerService")
+    @MockitoBean(name = "schedulerService")
     private SchedulerService schedulerService;
 
     @BeforeAll
@@ -84,7 +84,7 @@ public class SchedulerControllerTest extends AbstractControllerTest {
                 isA(String.class), isA(WarningType.class), isA(int.class), isA(FailureStrategy.class),
                 isA(Priority.class), isA(String.class), isA(String.class), isA(Long.class))).thenReturn(scheduleObj);
 
-        MvcResult mvcResult = mockMvc.perform(post("/projects/{projectCode}/schedules/", 123)
+        MvcResult mvcResult = mockMvc.perform(post("/projects/{projectCode}/schedules", 123)
                 .header(SESSION_ID, sessionId)
                 .params(paramsMap))
                 .andExpect(status().isCreated())
@@ -179,7 +179,7 @@ public class SchedulerControllerTest extends AbstractControllerTest {
         Mockito.when(schedulerService.querySchedule(isA(User.class), isA(Long.class), isA(Long.class),
                 isA(String.class), isA(Integer.class), isA(Integer.class))).thenReturn(mockResult);
 
-        MvcResult mvcResult = mockMvc.perform(get("/projects/{projectCode}/schedules/", 123)
+        MvcResult mvcResult = mockMvc.perform(get("/projects/{projectCode}/schedules", 123)
                 .header(SESSION_ID, sessionId)
                 .params(paramsMap))
                 .andExpect(status().isOk())

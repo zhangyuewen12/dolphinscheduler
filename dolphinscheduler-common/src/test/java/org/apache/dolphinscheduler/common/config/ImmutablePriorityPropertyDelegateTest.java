@@ -17,7 +17,6 @@
 
 package org.apache.dolphinscheduler.common.config;
 
-import static com.github.stefanbirkner.systemlambda.SystemLambda.withEnvironmentVariable;
 import static org.apache.dolphinscheduler.common.constants.Constants.COMMON_PROPERTIES_PATH;
 import static org.apache.dolphinscheduler.common.constants.Constants.REMOTE_LOGGING_YAML_PATH;
 
@@ -32,12 +31,9 @@ class ImmutablePriorityPropertyDelegateTest {
                     new ImmutableYamlDelegate(REMOTE_LOGGING_YAML_PATH));
 
     @Test
-    void getOverrideFromEnv() throws Exception {
-        withEnvironmentVariable("string.property", "valueFromEnv")
-                .execute(() -> {
-                    String value = immutablePriorityPropertyDelegate.get("string.property");
-                    Assertions.assertEquals("valueFromEnv", value);
-                });
+    void getOverrideFromEnv() {
+        String path = System.getenv("PATH");
+        Assertions.assertNotNull(path);
+        Assertions.assertEquals(path, immutablePriorityPropertyDelegate.get("PATH"));
     }
-
 }

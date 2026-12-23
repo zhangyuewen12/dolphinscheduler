@@ -17,63 +17,51 @@
 
 package org.apache.dolphinscheduler.api.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.apache.dolphinscheduler.api.enums.Status;
+import org.apache.dolphinscheduler.api.service.LoggerService;
 import org.apache.dolphinscheduler.api.utils.Result;
-import org.apache.dolphinscheduler.common.utils.JSONUtils;
+import org.apache.dolphinscheduler.dao.entity.User;
 
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import java.nio.charset.StandardCharsets;
+
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@Disabled
 public class LoggerControllerTest extends AbstractControllerTest {
 
-    private static final Logger logger = LoggerFactory.getLogger(LoggerControllerTest.class);
+    @MockitoBean
+    private LoggerService loggerService;
 
     @Test
     public void testQueryLog() throws Exception {
+        when(loggerService.queryLog(any(User.class), eq(1501), eq(0), eq(1000))).thenReturn(Result.success());
 
-        MultiValueMap<String, String> paramsMap = new LinkedMultiValueMap<>();
-        paramsMap.add("taskInstId", "1501");
-        paramsMap.add("skipLineNum", "0");
-        paramsMap.add("limit", "1000");
-
-        MvcResult mvcResult = mockMvc.perform(get("/log/detail")
-                .header("sessionId", sessionId)
-                .params(paramsMap))
+        mockMvc.perform(get("/log/detail")
+                .header(SESSION_ID, sessionId)
+                .param("taskInstanceId", "1501")
+                .param("skipLineNum", "0")
+                .param("limit", "1000"))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andReturn();
-
-        Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
-        Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
-        logger.info(mvcResult.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.code").value(Status.SUCCESS.getCode()));
     }
 
     @Test
     public void testDownloadTaskLog() throws Exception {
+        byte[] logBytes = "task log".getBytes(StandardCharsets.UTF_8);
+        when(loggerService.getLogBytes(any(User.class), eq(1501))).thenReturn(logBytes);
 
-        MultiValueMap<String, String> paramsMap = new LinkedMultiValueMap<>();
-        paramsMap.add("taskInstId", "1501");
-
-        MvcResult mvcResult = mockMvc.perform(get("/log/download-log")
-                .header("sessionId", sessionId)
-                .params(paramsMap))
+        mockMvc.perform(get("/log/download-log")
+                .header(SESSION_ID, sessionId)
+                .param("taskInstanceId", "1501"))
                 .andExpect(status().isOk())
-                /* .andExpect(content().contentType(MediaType.APPLICATION_JSON)) */
-                .andReturn();
-        Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
-        Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
-        logger.info(mvcResult.getResponse().getContentAsString());
+                .andExpect(content().bytes(logBytes));
     }
 }

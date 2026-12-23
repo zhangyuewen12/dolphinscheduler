@@ -30,9 +30,6 @@ import org.apache.dolphinscheduler.dao.repository.UserDao;
 
 import java.util.Date;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -40,12 +37,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 @ActiveProfiles(value = {ProfileType.H2})
 @SpringBootTest(classes = ApiApplicationServer.class)
@@ -58,9 +58,9 @@ public class LoginHandlerInterceptorTest {
 
     @Autowired
     LoginHandlerInterceptor interceptor;
-    @MockBean(name = "authenticator")
+    @MockitoBean(name = "authenticator")
     private Authenticator authenticator;
-    @MockBean(name = "userDao")
+    @MockitoBean(name = "userDao")
     private UserDao userDao;
 
     @Test

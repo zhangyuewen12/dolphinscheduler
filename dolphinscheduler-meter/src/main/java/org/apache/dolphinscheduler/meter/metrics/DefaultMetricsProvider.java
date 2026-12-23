@@ -20,6 +20,7 @@ package org.apache.dolphinscheduler.meter.metrics;
 import org.apache.dolphinscheduler.common.utils.OSUtils;
 
 import lombok.extern.slf4j.Slf4j;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -47,13 +48,13 @@ public class DefaultMetricsProvider implements MetricsProvider {
             return systemMetrics;
         }
 
-        double systemCpuUsage = meterRegistry.get("system.cpu.usage").gauge().value();
+        double systemCpuUsage = gaugeValue("system.cpu.usage", Double.NaN);
         if (Double.compare(systemCpuUsage, Double.NaN) == 0) {
             systemCpuUsage = lastSystemCpuUsage;
         } else {
             lastSystemCpuUsage = systemCpuUsage;
         }
-        double processCpuUsage = meterRegistry.get("process.cpu.usage").gauge().value();
+        double processCpuUsage = gaugeValue("process.cpu.usage", Double.NaN);
         if (Double.compare(processCpuUsage, Double.NaN) == 0) {
             processCpuUsage = lastProcessCpuUsage;
         } else {
@@ -77,8 +78,8 @@ public class DefaultMetricsProvider implements MetricsProvider {
         long totalSystemMemory = OSUtils.getTotalSystemMemory();
         long systemMemoryAvailable = OSUtils.getSystemAvailableMemoryUsed();
 
-        double diskToTalBytes = meterRegistry.get("disk.total").gauge().value();
-        double diskFreeBytes = meterRegistry.get("disk.free").gauge().value();
+        double diskTotalBytes = gaugeValue("disk.total", 0.0d);
+        double diskFreeBytes = gaugeValue("disk.free", 0.0d);
 
         systemMetrics = SystemMetrics.builder()
                 .systemCpuUsagePercentage(systemCpuUsage)
@@ -93,12 +94,17 @@ public class DefaultMetricsProvider implements MetricsProvider {
                 .systemMemoryUsed(totalSystemMemory - systemMemoryAvailable)
                 .systemMemoryMax(totalSystemMemory)
                 .systemMemoryUsedPercentage((double) (totalSystemMemory - systemMemoryAvailable) / totalSystemMemory)
-                .diskUsed(diskToTalBytes - diskFreeBytes)
-                .diskTotal(diskToTalBytes)
-                .diskUsedPercentage((diskToTalBytes - diskFreeBytes) / diskToTalBytes)
+                .diskUsed(diskTotalBytes - diskFreeBytes)
+                .diskTotal(diskTotalBytes)
+                .diskUsedPercentage(diskTotalBytes > 0 ? (diskTotalBytes - diskFreeBytes) / diskTotalBytes : 0.0d)
                 .build();
         lastRefreshTime = System.currentTimeMillis();
         return systemMetrics;
+    }
+
+    private double gaugeValue(String name, double fallback) {
+        Gauge gauge = meterRegistry.find(name).gauge();
+        return gauge == null ? fallback : gauge.value();
     }
 
     /**

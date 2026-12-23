@@ -251,10 +251,7 @@ export default defineComponent({
         onUpdateValue={this.updateRadioTime}
       >
         <div class={styles['crontab-list']}>
-          <NRadio value={'everyTime'} />
-          <div class={styles['crontab-list-item']}>
-            <div>{t(this.timeI18n!.everyTime)}</div>
-          </div>
+          <NRadio value={'everyTime'}>{t(this.timeI18n!.everyTime)}</NRadio>
         </div>
         <div class={styles['crontab-list']}>
           <NRadio value={'intervalTime'} />

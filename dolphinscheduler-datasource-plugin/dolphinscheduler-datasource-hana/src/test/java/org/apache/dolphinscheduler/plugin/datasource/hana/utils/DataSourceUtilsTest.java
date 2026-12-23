@@ -52,8 +52,7 @@ class DataSourceUtilsTest {
         Map<String, String> other = new HashMap<>();
         other.put("reconnect", "true");
         hanaDataSourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(hanaDataSourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(hanaDataSourceParamDTO));
     }
 
     @Test

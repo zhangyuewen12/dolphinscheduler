@@ -32,11 +32,13 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "security.authentication.oauth2")
 public class OAuth2Configuration {
 
+    private boolean githubWithAdminPassword;
     private Map<String, OAuth2ClientProperties> provider = new HashMap<>();
 
     @Data
     public static class OAuth2ClientProperties {
 
+        private boolean adminPassword;
         private String authorizationUri;
         private String clientId;
         private String redirectUri;

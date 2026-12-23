@@ -51,7 +51,7 @@ public final class TenantPage {
 
         RequestClient requestClient = new RequestClient();
 
-        return requestClient.get("/tenants/", headers, params);
+        return requestClient.get("/tenants", headers, params);
     }
 
     public HttpResponse deleteTenant(String sessionId, Integer tenantId) {

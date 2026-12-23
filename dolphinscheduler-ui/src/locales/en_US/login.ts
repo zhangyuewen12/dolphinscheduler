@@ -22,6 +22,14 @@ export default {
   userPassword: 'Password',
   userPassword_tips: 'Please enter your password',
   login: 'Login',
+  githubSessionFailed:
+    'Could not load your session after GitHub authorization. Please try again.',
+  backToLogin: 'Back to sign-in options',
+  requestTimeout: 'Request timed out. Please try again.',
+  githubDenied:
+    'GitHub authorization was canceled or denied. Retry or sign in as administrator.',
+  githubLogin: 'Sign in with GitHub',
+  adminLogin: 'Administrator login',
   loginWithOAuth2: 'Login with OAuth2',
   ssoLogin: 'SSO Login'
 }

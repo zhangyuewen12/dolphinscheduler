@@ -17,29 +17,38 @@
 
 package org.apache.dolphinscheduler.api.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.apache.dolphinscheduler.api.enums.Status;
+import org.apache.dolphinscheduler.api.service.UsersService;
 import org.apache.dolphinscheduler.api.utils.Result;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
+import org.apache.dolphinscheduler.dao.entity.User;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
 public class UsersControllerTest extends AbstractControllerTest {
+
+    @MockitoSpyBean
+    private UsersService usersService;
 
     private static final Logger logger = LoggerFactory.getLogger(UsersControllerTest.class);
 
@@ -190,10 +199,9 @@ public class UsersControllerTest extends AbstractControllerTest {
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    // todo: there is a sql error, the table t_ds_relation_user_alertgroup has already been dropped
-    @Disabled
     @Test
     public void testAuthorizedUser() throws Exception {
+        doReturn(List.of(user)).when(usersService).authorizedUser(any(User.class), eq(1));
         MultiValueMap<String, String> paramsMap = new LinkedMultiValueMap<>();
         paramsMap.add("alertgroupId", "1");
 
@@ -204,15 +212,15 @@ public class UsersControllerTest extends AbstractControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
 
+        verify(usersService).authorizedUser(any(User.class), eq(1));
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    // todo: t_ds_relation_user_alertgroup has already been dropped
-    @Disabled
     @Test
     public void testUnauthorizedUser() throws Exception {
+        doReturn(List.of(user)).when(usersService).unauthorizedUser(any(User.class), eq(1));
         MultiValueMap<String, String> paramsMap = new LinkedMultiValueMap<>();
         paramsMap.add("alertgroupId", "1");
 
@@ -223,6 +231,7 @@ public class UsersControllerTest extends AbstractControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
 
+        verify(usersService).unauthorizedUser(any(User.class), eq(1));
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
@@ -295,8 +304,8 @@ public class UsersControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @Disabled
     public void testActivateUser() throws Exception {
+        doReturn(user).when(usersService).activateUser(any(User.class), eq("user_test"));
         MultiValueMap<String, String> paramsMap = new LinkedMultiValueMap<>();
         paramsMap.add("userName", "user_test");
 
@@ -307,6 +316,7 @@ public class UsersControllerTest extends AbstractControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
 
+        verify(usersService).activateUser(any(User.class), eq("user_test"));
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
     }

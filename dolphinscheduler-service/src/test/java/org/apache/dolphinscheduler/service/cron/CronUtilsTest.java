@@ -126,6 +126,7 @@ public class CronUtilsTest {
                         "0 0 7 * 1/1 ? *", "0 0 7 * 1-2 ? *", "0 0 7 * 1,2 ? *"};
         for (String minCrontab : cronArayy) {
             Cron cron = CronUtils.parse2Cron(minCrontab);
+            Assertions.assertEquals(minCrontab, cron.asString());
             CronField minField = cron.retrieve(CronFieldName.MINUTE);
             logger.info("minField instanceof Between:" + (minField.getExpression() instanceof Between));
             logger.info("minField instanceof Every:" + (minField.getExpression() instanceof Every));
@@ -182,7 +183,7 @@ public class CronUtilsTest {
                 logger.info("can't get scheduleType");
             }
         }
-        Assertions.assertTrue(true);
+
     }
 
     @Test
@@ -195,14 +196,7 @@ public class CronUtilsTest {
                         ZoneId.systemDefault());
         // test date
         Assertions.assertEquals(0, CronUtils.getFireDateList(to, from, "0 0 0 * * ? ").size());
-        try {
-            // test error cron
-            // should throw exception
-            CronUtils.getFireDateList(from, to, "0 0 0 * *").size();
-            Assertions.fail();
-        } catch (CronParseException cronParseException) {
-            Assertions.assertTrue(true);
-        }
+        Assertions.assertThrows(CronParseException.class, () -> CronUtils.parse2Cron("0 0 0 * *"));
         // test cron
         Assertions.assertEquals(30, CronUtils.getFireDateList(from, to, "0 0 0 * * ? ").size());
         // test other

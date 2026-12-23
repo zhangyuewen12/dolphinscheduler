@@ -34,16 +34,15 @@ import java.util.Date;
 import java.util.Objects;
 import java.util.UUID;
 
-import org.casbin.casdoor.entity.CasdoorUser;
-import org.casbin.casdoor.service.CasdoorAuthService;
+import org.casbin.casdoor.service.AuthService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -62,19 +61,19 @@ public class CasdoorAuthenticatorTest extends AbstractControllerTest {
 
     @Autowired
     protected AutowireCapableBeanFactory beanFactory;
-    @MockBean(name = "sessionServiceImpl")
+    @MockitoBean(name = "sessionServiceImpl")
     private SessionService sessionService;
-    @MockBean(name = "usersServiceImpl")
+    @MockitoBean(name = "usersServiceImpl")
     private UsersService usersService;
-    @MockBean(name = "casdoorAuthService")
-    private CasdoorAuthService casdoorAuthService;
+    @MockitoBean
+    private AuthService casdoorAuthService;
 
     private CasdoorAuthenticator casdoorAuthenticator;
 
     // test param
     private User mockUser;
     private Session mockSession;
-    private CasdoorUser mockCasdoorUser;
+    private org.casbin.casdoor.entity.User mockCasdoorUser;
 
     private String casdoorUsername = "test";
     private String casdoorEmail = "test@example.com";
@@ -103,9 +102,9 @@ public class CasdoorAuthenticatorTest extends AbstractControllerTest {
         mockSession.setUserId(1);
         mockSession.setLastLoginTime(new Date());
 
-        mockCasdoorUser = new CasdoorUser();
-        mockCasdoorUser.setName(casdoorUsername);
-        mockCasdoorUser.setEmail(casdoorEmail);
+        mockCasdoorUser = new org.casbin.casdoor.entity.User();
+        mockCasdoorUser.name = casdoorUsername;
+        mockCasdoorUser.email = casdoorEmail;
 
     }
 

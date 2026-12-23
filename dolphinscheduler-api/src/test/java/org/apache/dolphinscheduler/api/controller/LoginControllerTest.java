@@ -56,11 +56,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
-
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -68,12 +63,19 @@ import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 public class LoginControllerTest extends AbstractControllerTest {
 
@@ -220,6 +222,155 @@ public class LoginControllerTest extends AbstractControllerTest {
         Assertions.assertEquals(Status.IP_IS_EMPTY.getCode(), result.getCode());
     }
 
+    private OAuth2Configuration githubConfig() {
+        OAuth2Configuration config = new OAuth2Configuration();
+        config.setGithubWithAdminPassword(true);
+        OAuth2ClientProperties github = new OAuth2ClientProperties();
+        github.setAuthorizationUri("https://github.com/login/oauth/authorize");
+        github.setRedirectUri("http://localhost:5173/dolphinscheduler/redirect/login/oauth2");
+        github.setTokenUri("http://oauth/token");
+        github.setUserInfoUri("http://oauth/userinfo");
+        github.setCallbackUrl("http://localhost:5173/login");
+        github.setClientId("cid");
+        github.setClientSecret("mock-secret");
+        config.getProvider().put("github", github);
+        return config;
+    }
+
+    private MockHttpServletResponse githubCallback(LoginController controller, MockHttpServletRequest request)
+            throws Exception {
+        request.setContextPath("/dolphinscheduler");
+        controller.redirectToOidc("github", request, new MockHttpServletResponse());
+        request.setParameter("state", (String) request.getSession().getAttribute("github.state"));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        controller.loginByAuth2("code", "github", request, response);
+        return response;
+    }
+
+    @Test
+    public void githubLoginCreatesAndReusesUsernameWithSingleUseState() throws Exception {
+        UsersService users = mock(UsersService.class);
+        SessionService sessions = mock(SessionService.class);
+        LoginController controller = new LoginController(sessions, mock(Authenticator.class), users,
+                Optional.of(githubConfig()), Optional.empty(), mock(ApiConfig.class));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        User local = new User();
+        local.setState(1);
+        local.setUserType(UserType.GENERAL_USER);
+        when(users.getUserByUserName("octocat")).thenReturn(null, local);
+        when(users.createUser(UserType.GENERAL_USER, "octocat", null)).thenReturn(local);
+        Session session = new Session();
+        session.setId("test-session");
+        when(sessions.createSessionIfAbsent(local)).thenReturn(session);
+        try (MockedStatic<OkHttpUtils> http = Mockito.mockStatic(OkHttpUtils.class)) {
+            http.when(() -> OkHttpUtils.post(eq("http://oauth/token"), any(), eq(Map.of()),
+                    eq(Map.of("client_id", "cid", "client_secret", "mock-secret", "code", "code",
+                            "grant_type", "authorization_code", "redirect_uri",
+                            "http://localhost:5173/dolphinscheduler/redirect/login/oauth2")),
+                    anyInt(), anyInt(), anyInt()))
+                    .thenReturn(new OkHttpResponse(200, "{\"access_token\":\"test\"}"));
+            http.when(() -> OkHttpUtils.get(eq("http://oauth/userinfo"), any(), any(), anyInt(), anyInt(), anyInt()))
+                    .thenReturn(new OkHttpResponse(200, "{\"id\":456,\"login\":\"admin\"}"),
+                            new OkHttpResponse(200, "{\"login\":\"octocat\"}"));
+            MockHttpServletResponse denied = githubCallback(controller, request);
+            Assertions.assertTrue(denied.getRedirectedUrl().contains("access_denied"));
+            Mockito.verifyNoInteractions(sessions);
+
+            MockHttpServletResponse success = githubCallback(controller, request);
+            Assertions.assertEquals("http://localhost:5173/login?authType=github", success.getRedirectedUrl());
+            Cookie sessionCookie = success.getCookie(Constants.SESSION_ID);
+            Assertions.assertTrue(sessionCookie.isHttpOnly());
+            Assertions.assertEquals("/dolphinscheduler", sessionCookie.getPath());
+            Assertions.assertTrue(java.util.Arrays.stream(success.getCookies())
+                    .anyMatch(cookie -> Constants.SESSION_ID.equals(cookie.getName())
+                            && "/".equals(cookie.getPath()) && cookie.getMaxAge() == 0));
+            MockHttpServletResponse replay = new MockHttpServletResponse();
+            controller.loginByAuth2("code", "github", request, replay);
+            Assertions.assertEquals(403, replay.getStatus());
+            local.setUserPassword("existing-password-hash");
+            MockHttpServletResponse nextLogin = githubCallback(controller, request);
+            Assertions.assertEquals("test-session", nextLogin.getCookie(Constants.SESSION_ID).getValue());
+            verify(users).createUser(UserType.GENERAL_USER, "octocat", null);
+            verify(sessions, Mockito.times(2)).createSessionIfAbsent(local);
+        }
+    }
+
+    @Test
+    public void githubRejectsInvalidStateAndReusesConcurrentInsert() throws Exception {
+        UsersService users = mock(UsersService.class);
+        SessionService sessions = mock(SessionService.class);
+        LoginController controller = new LoginController(sessions, mock(Authenticator.class), users,
+                Optional.of(githubConfig()), Optional.empty(), mock(ApiConfig.class));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        controller.redirectToOidc("github", request, new MockHttpServletResponse());
+        for (String state : new String[]{"", "wrong"}) {
+            request.setParameter("state", state);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            controller.loginByAuth2("code", "github", request, response);
+            Assertions.assertEquals(403, response.getStatus());
+        }
+        Mockito.verifyNoInteractions(users, sessions);
+
+        User local = new User();
+        local.setUserType(UserType.GENERAL_USER);
+        local.setState(1);
+        when(users.getUserByUserName("octocat")).thenReturn(null, local);
+        when(users.createUser(UserType.GENERAL_USER, "octocat", null))
+                .thenThrow(new DuplicateKeyException("concurrent login"));
+        Session session = new Session();
+        session.setId("winner");
+        when(sessions.createSessionIfAbsent(local)).thenReturn(session);
+        try (MockedStatic<OkHttpUtils> http = Mockito.mockStatic(OkHttpUtils.class)) {
+            http.when(() -> OkHttpUtils.post(eq("http://oauth/token"), any(), any(), any(), anyInt(), anyInt(), anyInt()))
+                    .thenReturn(new OkHttpResponse(200, "{\"access_token\":\"test\"}"));
+            http.when(() -> OkHttpUtils.get(eq("http://oauth/userinfo"), any(), any(), anyInt(), anyInt(), anyInt()))
+                    .thenReturn(new OkHttpResponse(200, "{\"login\":\"octocat\"}"));
+            Assertions.assertEquals("winner", githubCallback(controller, request).getCookie(Constants.SESSION_ID).getValue());
+            verify(users, Mockito.times(2)).getUserByUserName("octocat");
+            verify(users).createUser(UserType.GENERAL_USER, "octocat", null);
+        }
+    }
+
+    @Test
+    public void githubWithAdminPasswordRestrictsBothLoginPaths() throws Exception {
+        Authenticator auth = mock(Authenticator.class);
+        UsersService users = mock(UsersService.class);
+        SessionService sessions = mock(SessionService.class);
+        LoginController controller = new LoginController(sessions, auth, users, Optional.of(githubConfig()),
+                Optional.empty(), mock(ApiConfig.class));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse denied = new MockHttpServletResponse();
+        controller.login("alice", "pwd", request, denied);
+        Assertions.assertEquals(403, denied.getStatus());
+        Mockito.verifyNoInteractions(auth);
+        when(auth.authenticate(eq("admin"), eq("pwd"), any())).thenReturn(Result.success(Map.of("sessionId", "sid")));
+        MockHttpServletResponse password = new MockHttpServletResponse();
+        controller.login("admin", "pwd", request, password);
+        Assertions.assertEquals("sid", password.getCookie("sessionId").getValue());
+        Assertions.assertTrue(controller.oauth2Provider().getData().get(0).isAdminPassword());
+
+        User local = new User();
+        local.setState(1);
+        local.setUserType(UserType.ADMIN_USER);
+        when(users.getUserByUserName("octocat")).thenReturn(local);
+        try (MockedStatic<OkHttpUtils> http = Mockito.mockStatic(OkHttpUtils.class)) {
+            http.when(() -> OkHttpUtils.post(eq("http://oauth/token"), any(), any(), any(), anyInt(), anyInt(), anyInt()))
+                    .thenReturn(new OkHttpResponse(200, "{\"access_token\":\"test\"}"));
+            http.when(() -> OkHttpUtils.get(eq("http://oauth/userinfo"), any(), any(), anyInt(), anyInt(), anyInt()))
+                    .thenReturn(new OkHttpResponse(200, "{\"login\":\"octocat\"}"));
+            MockHttpServletResponse callback = githubCallback(controller, request);
+            Assertions.assertTrue(callback.getRedirectedUrl().contains("access_denied"));
+            Mockito.verifyNoInteractions(sessions);
+            verify(users).getUserByUserName("octocat");
+
+            local.setUserType(UserType.GENERAL_USER);
+            local.setState(0);
+            MockHttpServletResponse disabled = githubCallback(controller, request);
+            Assertions.assertTrue(disabled.getRedirectedUrl().contains("access_denied"));
+            Mockito.verifyNoInteractions(sessions);
+        }
+    }
+
     // OAuth2 tests
     @Test
     public void testLoginByAuth2_Success() throws Exception {
@@ -231,7 +382,7 @@ public class LoginControllerTest extends AbstractControllerTest {
         clientProps.setTokenUri("http://oauth/token");
         clientProps.setUserInfoUri("http://oauth/userinfo");
         clientProps.setCallbackUrl("http://ui/callback");
-        oAuth2Configuration.getProvider().put("github", clientProps);
+        oAuth2Configuration.getProvider().put("other", clientProps);
 
         Authenticator auth = new Authenticator() {
 
@@ -258,12 +409,14 @@ public class LoginControllerTest extends AbstractControllerTest {
             OkHttpResponse tokenResp = new OkHttpResponse(200, "{\"access_token\":\"tok123\"}");
             okHttpMock.when(() -> OkHttpUtils.post(
                     eq("http://oauth/token"),
-                    any(), any(), any(), anyInt(), anyInt(), anyInt()))
+                    any(), eq(Map.of("client_id", "cid", "code", "code123",
+                            "grant_type", "authorization_code", "redirect_uri", "http://localhost/redirect?provider=other")),
+                    eq(Map.of("client_secret", "csecret")), anyInt(), anyInt(), anyInt()))
                     .thenReturn(tokenResp);
             OkHttpResponse userInfoResp = new OkHttpResponse(200, "{\"login\":\"oauth_user\"}");
             okHttpMock.when(() -> OkHttpUtils.get(
                     eq("http://oauth/userinfo"),
-                    any(), any(), anyInt(), anyInt(), anyInt()))
+                    any(), eq(Map.of()), anyInt(), anyInt(), anyInt()))
                     .thenReturn(userInfoResp);
 
             User user = new User();
@@ -276,7 +429,7 @@ public class LoginControllerTest extends AbstractControllerTest {
 
             HttpServletRequest request = mock(HttpServletRequest.class);
             HttpServletResponse response = new MockHttpServletResponse();
-            controller.loginByAuth2("code123", "github", request, response);
+            controller.loginByAuth2("code123", "other", request, response);
             Assertions.assertEquals(302, ((MockHttpServletResponse) response).getStatus());
             String redirect = ((MockHttpServletResponse) response).getRedirectedUrl();
             Assertions.assertTrue(redirect.startsWith("http://ui/callback?sessionId=sid-1"));

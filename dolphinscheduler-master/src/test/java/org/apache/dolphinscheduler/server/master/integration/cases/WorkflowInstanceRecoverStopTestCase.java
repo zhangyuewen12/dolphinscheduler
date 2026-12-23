@@ -67,6 +67,8 @@ public class WorkflowInstanceRecoverStopTestCase extends AbstractMasterIntegrati
                             .satisfiesExactly(workflowInstance -> {
                                 assertThat(workflowInstance.getState())
                                         .isEqualTo(WorkflowExecutionStatus.RUNNING_EXECUTION);
+                                assertThat(repository.queryTaskInstance(workflowInstance.getId()))
+                                        .anyMatch(task -> task.getState() == TaskExecutionStatus.RUNNING_EXECUTION);
                             });
                 });
 
@@ -148,15 +150,17 @@ public class WorkflowInstanceRecoverStopTestCase extends AbstractMasterIntegrati
                                 assertThat(workflowInstance.getName())
                                         .isEqualTo("workflow_with_one_fake_task_killed-20250322201900000");
 
-                                final WorkflowInstanceStopResponse stopResponse = Clients
-                                        .withService(IWorkflowControlClient.class)
-                                        .withHost(workflowInstance.getHost())
-                                        .stopWorkflowInstance(
-                                                new WorkflowInstanceStopRequest(workflowInstance.getId()));
-
-                                assertThat(stopResponse != null && stopResponse.isSuccess()).isTrue();
+                                assertThat(repository.queryTaskInstance(workflowInstanceId))
+                                        .anyMatch(task -> task.getState() == TaskExecutionStatus.RUNNING_EXECUTION);
                             });
                 });
+
+        final WorkflowInstanceStopResponse stopResponse = Clients
+                .withService(IWorkflowControlClient.class)
+                .withHost(repository.queryWorkflowInstance(workflowInstanceId).getHost())
+                .stopWorkflowInstance(new WorkflowInstanceStopRequest(workflowInstanceId));
+        assertThat(stopResponse).isNotNull();
+        assertThat(stopResponse.isSuccess()).isTrue();
 
         await()
                 .atMost(Duration.ofMinutes(1))

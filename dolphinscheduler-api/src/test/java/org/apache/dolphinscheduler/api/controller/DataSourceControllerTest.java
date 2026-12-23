@@ -17,6 +17,11 @@
 
 package org.apache.dolphinscheduler.api.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,21 +30,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.apache.dolphinscheduler.api.enums.Status;
+import org.apache.dolphinscheduler.api.service.DataSourceService;
 import org.apache.dolphinscheduler.api.utils.Result;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
 
 import java.util.HashMap;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -48,77 +52,75 @@ public class DataSourceControllerTest extends AbstractControllerTest {
 
     private static final Logger logger = LoggerFactory.getLogger(DataSourceControllerTest.class);
 
-    @BeforeEach
-    public void initSetUp() {
-        setUp();
-    }
+    @MockitoSpyBean
+    private DataSourceService dataSourceService;
 
-    @AfterEach
-    public void afterEach() throws Exception {
-        after();
-    }
-
-    @Disabled("unknown yourself connection information")
     @Test
     public void testCreateDataSource() throws Exception {
+        doReturn(null).when(dataSourceService).createDataSource(any(), any());
         HashMap<String, Object> paramsMap = new HashMap<>();
         paramsMap.put("name", "mysql");
         paramsMap.put("node", "mysql data source test");
-        paramsMap.put("type", "mysql");
+        paramsMap.put("type", "MYSQL");
         paramsMap.put("host", "127.0.0.1");
         paramsMap.put("port", 3306);
         paramsMap.put("database", "mysql");
         paramsMap.put("userName", "root");
-        paramsMap.put("password", "123456");
+        paramsMap.put("password", "test");
         paramsMap.put("other", new HashMap<>());
         paramsMap.put("bindTestId", null);
         MvcResult mvcResult = mockMvc.perform(post("/datasources")
                 .header("sessionId", sessionId)
                 .contentType(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content(JSONUtils.toJsonString(paramsMap)))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
+        verify(dataSourceService).createDataSource(any(), any());
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    @Disabled("unknown yourself connection information")
     @Test
     public void testUpdateDataSource() throws Exception {
+        doReturn(null).when(dataSourceService).updateDataSource(any(), any());
         HashMap<String, Object> paramsMap = new HashMap<>();
         paramsMap.put("id", 2);
         paramsMap.put("name", "mysql");
         paramsMap.put("node", "mysql data source test");
-        paramsMap.put("type", "mysql");
-        paramsMap.put("host", "192.168.xxxx.xx");
+        paramsMap.put("type", "MYSQL");
+        paramsMap.put("host", "127.0.0.1");
         paramsMap.put("port", 3306);
         paramsMap.put("principal", "");
         paramsMap.put("database", "dolphinscheduler");
         paramsMap.put("userName", "root");
-        paramsMap.put("password", "root@123");
+        paramsMap.put("password", "test");
         paramsMap.put("other", new HashMap<>());
         paramsMap.put("bindTestId", 1);
         MvcResult mvcResult = mockMvc.perform(put("/datasources/2")
                 .header("sessionId", sessionId)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content(JSONUtils.toJsonString(paramsMap)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
+        verify(dataSourceService).updateDataSource(any(), any());
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    @Disabled("unknown you datasources id")
     @Test
     public void testQueryDataSource() throws Exception {
+        doReturn(null).when(dataSourceService).queryDataSource(eq(2), any());
         MvcResult mvcResult = mockMvc.perform(get("/datasources/2")
                 .header("sessionId", sessionId))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
+        verify(dataSourceService).queryDataSource(eq(2), any());
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
@@ -159,38 +161,41 @@ public class DataSourceControllerTest extends AbstractControllerTest {
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    @Disabled("unknown yourself connection information")
     @Test
     public void testConnectDataSource() throws Exception {
+        doNothing().when(dataSourceService).checkConnection(any(), any());
         HashMap<String, Object> paramsMap = new HashMap<>();
         paramsMap.put("name", "mysql data source");
-        paramsMap.put("type", "mysql");
+        paramsMap.put("type", "MYSQL");
         paramsMap.put("host", "127.0.0.1");
         paramsMap.put("port", 3306);
         paramsMap.put("database", "mysql");
         paramsMap.put("userName", "root");
-        paramsMap.put("password", "123456");
+        paramsMap.put("password", "test");
         paramsMap.put("other", null);
         paramsMap.put("bindTestId", null);
         MvcResult mvcResult = mockMvc.perform(post("/datasources/connect")
                 .header("sessionId", sessionId)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content(JSONUtils.toJsonString(paramsMap)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
+        verify(dataSourceService).checkConnection(any(), any());
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    @Disabled("unknown your datasource id")
     @Test
     public void testConnectionTest() throws Exception {
+        doNothing().when(dataSourceService).connectionTest(any(), eq(2));
         MvcResult mvcResult = mockMvc.perform(get("/datasources/2/connect-test")
                 .header("sessionId", sessionId))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
+        verify(dataSourceService).connectionTest(any(), eq(2));
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());
@@ -256,14 +261,15 @@ public class DataSourceControllerTest extends AbstractControllerTest {
         logger.info(mvcResult.getResponse().getContentAsString());
     }
 
-    @Disabled("unknown your datasource id")
     @Test
     public void testDelete() throws Exception {
+        doNothing().when(dataSourceService).delete(any(), eq(2));
         MvcResult mvcResult = mockMvc.perform(delete("/datasources/2")
                 .header("sessionId", sessionId))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andReturn();
+        verify(dataSourceService).delete(any(), eq(2));
         Result result = JSONUtils.parseObject(mvcResult.getResponse().getContentAsString(), Result.class);
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
         logger.info(mvcResult.getResponse().getContentAsString());

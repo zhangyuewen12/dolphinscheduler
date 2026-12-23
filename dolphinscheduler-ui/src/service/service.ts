@@ -27,6 +27,8 @@ import qs from 'qs'
 import _ from 'lodash'
 import cookies from 'js-cookie'
 import router from '@/router'
+import i18n from '@/locales'
+import { createDiscreteApi } from 'naive-ui'
 import utils from '@/utils'
 
 const userStore = useUserStore()
@@ -65,25 +67,41 @@ const baseRequestConfig: AxiosRequestConfig = {
 
 const service = axios.create(baseRequestConfig)
 
+const showTimeout = () => {
+  const timeout = i18n.global.t('login.requestTimeout')
+  if (window.$message) {
+    window.$message.error(timeout)
+  } else {
+    // The initial route guard can run before the layout mounts.
+    const { message, unmount } = createDiscreteApi(['message'])
+    message.error(timeout, { onAfterLeave: unmount })
+  }
+}
+
+let redirectingToLogin = false
+
 const err = (error: unknown): Promise<never> => {
   const axiosError = error as AxiosError
 
-  if (
-    axiosError.response?.status === 401 ||
-    axiosError.response?.status === 504
-  ) {
-    userStore.setSessionId('')
-    userStore.setSecurityConfigType('')
-    userStore.setUserInfo({})
-    userStore.setBaseResDir('')
-    router.push({ path: '/login' })
+  const status = axiosError.response?.status
+  if (status === 504) {
+    showTimeout()
+  } else if (status === 401) {
+    userStore.$reset()
+    if (router.currentRoute.value.name !== 'login' && !redirectingToLogin) {
+      redirectingToLogin = true
+      router.replace('/login').finally(() => {
+        redirectingToLogin = false
+      })
+    }
   }
 
   return Promise.reject(error)
 }
 
 service.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  config.headers.set('sessionId', userStore.getSessionId)
+  if (userStore.getSessionId)
+    config.headers.set('sessionId', userStore.getSessionId)
   const language = cookies.get('language')
   if (language) config.headers.set('language', language)
 

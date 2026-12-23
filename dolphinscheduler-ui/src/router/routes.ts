@@ -92,6 +92,10 @@ const basePage: RouteRecordRaw[] = [
  */
 const loginPage: RouteRecordRaw[] = [
   {
+    path: '/login/admin',
+    redirect: '/login'
+  },
+  {
     path: '/login',
     name: 'login',
     component: components['login'],

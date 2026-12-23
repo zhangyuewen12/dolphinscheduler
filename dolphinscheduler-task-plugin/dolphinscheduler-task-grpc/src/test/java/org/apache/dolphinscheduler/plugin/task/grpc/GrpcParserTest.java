@@ -18,8 +18,6 @@
 package org.apache.dolphinscheduler.plugin.task.grpc;
 
 import static org.apache.dolphinscheduler.plugin.task.api.TaskConstants.EXIT_CODE_SUCCESS;
-import static org.mockito.AdditionalAnswers.delegatesTo;
-import static org.mockito.Mockito.mock;
 
 import org.apache.dolphinscheduler.plugin.task.api.TaskExecutionContext;
 import org.apache.dolphinscheduler.plugin.task.api.model.Property;
@@ -42,7 +40,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -70,66 +67,62 @@ import io.grpc.stub.StreamObserver;
 public class GrpcParserTest {
 
     private ParserTesterGrpc.ParserTesterImplBase serviceImpl =
-            mock(ParserTesterGrpc.ParserTesterImplBase.class, delegatesTo(
-                    new ParserTesterGrpc.ParserTesterImplBase() {
+            new ParserTesterGrpc.ParserTesterImplBase() {
 
-                        @Override
-                        public void testNoneType(NoneRequest request, StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testNoneType(NoneRequest request, StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testBasicType(BasicType request, StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testBasicType(BasicType request, StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testEnumType(EnumType request, StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testEnumType(EnumType request, StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testBasicMapType(BasicMapType request,
-                                                     StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testBasicMapType(BasicMapType request,
+                                             StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testMapType(MapType request, StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testMapType(MapType request, StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testPrimitiveMapType(PrimitiveMapType request,
-                                                         StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
+                @Override
+                public void testPrimitiveMapType(PrimitiveMapType request,
+                                                 StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
 
-                        @Override
-                        public void testOneofType(OneofType request, StreamObserver<NoneReply> respObserver) {
-                            NoneReply noneReply = NoneReply.newBuilder().build();
-                            respObserver.onNext(noneReply);
-                            respObserver.onCompleted();
-                        }
-                    }));
+                @Override
+                public void testOneofType(OneofType request, StreamObserver<NoneReply> respObserver) {
+                    NoneReply noneReply = NoneReply.newBuilder().build();
+                    respObserver.onNext(noneReply);
+                    respObserver.onCompleted();
+                }
+            };
 
-    private ExecutorService executor = Executors.newFixedThreadPool(2);
-    private Server server = Grpc.newServerBuilderForPort(0, InsecureServerCredentials.create())
-            .executor(executor)
-            .addService(serviceImpl)
-            .build();
+    private ExecutorService executor;
+    private Server server;
     private int serverPort = 0;
 
     @BeforeEach
@@ -139,18 +132,6 @@ public class GrpcParserTest {
                 .executor(executor)
                 .addService(serviceImpl)
                 .build();
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            try {
-                if (server != null) {
-                    server.shutdown().awaitTermination(30, TimeUnit.SECONDS);
-                }
-            } catch (InterruptedException e) {
-                server.shutdownNow();
-                e.printStackTrace(System.err);
-            } finally {
-                executor.shutdown();
-            }
-        }));
         server.start();
         serverPort = server.getPort();
     }

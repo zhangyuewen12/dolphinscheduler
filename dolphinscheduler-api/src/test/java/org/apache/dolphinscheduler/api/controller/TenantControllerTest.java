@@ -75,7 +75,7 @@ public class TenantControllerTest extends AbstractControllerTest {
         paramsMap.add("searchVal", "tenant");
         paramsMap.add("pageSize", "30");
 
-        MvcResult mvcResult = mockMvc.perform(get("/tenants/")
+        MvcResult mvcResult = mockMvc.perform(get("/tenants")
                 .header(SESSION_ID, sessionId)
                 .params(paramsMap))
                 .andExpect(status().isOk())

@@ -19,6 +19,8 @@ import {
   defineComponent,
   getCurrentInstance,
   onMounted,
+  onUnmounted,
+  ref,
   toRefs,
   withKeys
 } from 'vue'
@@ -54,6 +56,7 @@ const login = defineComponent({
     const { handleChange } = useTranslate(locale)
     const {
       handleLogin,
+      github,
       handleGetOAuth2Provider,
       handleGetOidcProviders,
       oauth2Providers,
@@ -72,7 +75,37 @@ const login = defineComponent({
 
     cookies.set('language', localesStore.getLocales, { path: '/' })
 
+    const ready = ref(false)
+    const showAdmin = ref(false)
+    const redirecting = ref(false)
+
+    const startGithub = () => {
+      if (!github.value || redirecting.value) return
+      redirecting.value = true
+      window.location.assign(github.value.authorizationUri)
+    }
+    // The browser can restore the login page from its back-forward cache.
+    const resetRedirect = () => {
+      redirecting.value = false
+    }
+    const toggleAdmin = () => {
+      showAdmin.value = !showAdmin.value
+      state.loginForm.userName = showAdmin.value ? 'admin' : ''
+      state.loginForm.userPassword = ''
+      state.loginFormRef?.restoreValidation()
+    }
+
+    onUnmounted(() => window.removeEventListener('pageshow', resetRedirect))
     onMounted(async () => {
+      window.addEventListener('pageshow', resetRedirect)
+      await handleGetOAuth2Provider()
+      if (github.value) {
+        await handleRedirect()
+        ready.value = true
+        return
+      }
+      ready.value = true
+      handleGetOidcProviders()
       const ssoLoginUrlRes = await ssoLoginUrl()
       state.loginForm.ssoLoginUrl = ssoLoginUrlRes
       if (state.loginForm.ssoLoginUrl) {
@@ -87,13 +120,16 @@ const login = defineComponent({
       } else {
         state.loginForm.ssoLoginUrl = ''
       }
-      handleRedirect()
+      await handleRedirect()
     })
-
-    handleGetOAuth2Provider()
-    handleGetOidcProviders()
     return {
       t,
+      ready,
+      github,
+      showAdmin,
+      toggleAdmin,
+      startGithub,
+      redirecting,
       handleChange,
       handleLogin,
       ...toRefs(state),
@@ -105,6 +141,7 @@ const login = defineComponent({
     }
   },
   render() {
+    const { github, showAdmin } = this
     return (
       <div class={styles.container}>
         <div class={styles['language-switch']}>
@@ -126,7 +163,11 @@ const login = defineComponent({
           </div>
           <div
             class={styles['form-model']}
-            v-show={this.loginForm.ssoLoginUrl.length === 0}
+            v-show={
+              this.ready &&
+              this.loginForm.ssoLoginUrl.length === 0 &&
+              (!github || showAdmin)
+            }
           >
             <NForm rules={this.rules} ref='loginFormRef'>
               <NFormItem
@@ -136,6 +177,7 @@ const login = defineComponent({
               >
                 <NInput
                   allowInput={this.trim}
+                  readonly={!!github}
                   class='input-user-name'
                   type='text'
                   size='large'
@@ -171,8 +213,18 @@ const login = defineComponent({
               style={{ width: '100%' }}
               onClick={this.handleLogin}
             >
-              {this.t('login.login')}
+              {this.t(showAdmin ? 'login.adminLogin' : 'login.login')}
             </NButton>
+            {showAdmin && (
+              <NButton
+                block
+                text
+                style={{ marginTop: '16px' }}
+                onClick={this.toggleAdmin}
+              >
+                {this.t('login.backToLogin')}
+              </NButton>
+            )}
           </div>
           <div
             class={styles['form-model']}
@@ -190,13 +242,35 @@ const login = defineComponent({
               </NButton>
             </a>
           </div>
-          {(this.oauth2Providers.length > 0 ||
-            this.oidcProviders.length > 0) && (
-            <NDivider>{this.t('login.loginWithOAuth2')}</NDivider>
+          {github && this.ready && !showAdmin && (
+            <div class={styles['form-model']}>
+              <NButton
+                block
+                type='primary'
+                loading={this.redirecting}
+                onClick={this.startGithub}
+              >
+                {this.t('login.githubLogin')}
+              </NButton>
+              <NButton
+                block
+                style={{ marginTop: '16px' }}
+                disabled={this.redirecting}
+                onClick={this.toggleAdmin}
+              >
+                {this.t('login.adminLogin')}
+              </NButton>
+            </div>
           )}
+          {!github &&
+            (this.oauth2Providers.length > 0 ||
+              this.oidcProviders.length > 0) && (
+              <NDivider>{this.t('login.loginWithOAuth2')}</NDivider>
+            )}
 
           <NSpace class={styles['oauth2-provider']} justify='center'>
             {this.oauth2Providers?.map((e: OAuth2Provider) => {
+              if (e.adminPassword) return null
               return e.iconUri ? (
                 <div onClick={() => this.gotoOAuth2Page(e)}>
                   <NImage preview-disabled width='30' src={e.iconUri}></NImage>{' '}

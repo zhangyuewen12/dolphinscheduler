@@ -45,8 +45,7 @@ public class DatabendDataSourceProcessorTest {
         Map<String, String> other = new HashMap<>();
         other.put("ssl", "true");
         databendDataSourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(databendDataSourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(databendDataSourceParamDTO));
     }
 
     @Test

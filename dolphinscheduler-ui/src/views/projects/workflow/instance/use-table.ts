@@ -262,16 +262,20 @@ export function useTable() {
       endDate: variables.endDate,
       workflowDefinitionCode: variables.workflowDefinitionCode
     }
-    queryWorkflowInstanceListPaging({ ...params }, variables.projectCode).then(
-      (res: any) => {
-        variables.totalCount = res.total
-        variables.totalPage = res.totalPage
-        variables.tableData = res.totalList.map((item: any) => {
-          return { ...item }
-        })
+    queryWorkflowInstanceListPaging(params, variables.projectCode)
+      .then(
+        (res: any) => {
+          variables.totalCount = res.total
+          variables.totalPage = res.totalPage
+          variables.tableData = res.totalList.map((item: any) => ({ ...item }))
+        },
+        () => {
+          // The service interceptor handles request errors.
+        }
+      )
+      .finally(() => {
         variables.loadingRef = false
-      }
-    )
+      })
   }
 
   const deleteInstance = (id: number) => {

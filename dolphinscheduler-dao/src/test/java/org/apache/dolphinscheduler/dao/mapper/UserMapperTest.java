@@ -28,8 +28,8 @@ import org.apache.dolphinscheduler.dao.entity.User;
 import org.apache.dolphinscheduler.dao.entity.UserWithWorkflowDefinitionCode;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinitionLog;
+import org.apache.dolphinscheduler.dao.repository.UserDao;
 
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -44,6 +44,9 @@ public class UserMapperTest extends BaseDaoTest {
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private UserDao userDao;
 
     @Autowired
     private AlertGroupMapper alertGroupMapper;
@@ -313,13 +316,13 @@ public class UserMapperTest extends BaseDaoTest {
     }
 
     @Test
-    public void selectByIds() {
-        // insertOne
+    public void queryUsersByIdsThroughDao() {
         User user = insertOne();
-        List<Integer> userIds = new ArrayList<>();
-        userIds.add(user.getId());
-        List<User> users = userMapper.selectByIds(userIds);
-        Assertions.assertFalse(users.isEmpty());
+
+        List<User> users = userDao.queryByIds(List.of(user.getId()));
+
+        Assertions.assertEquals(1, users.size());
+        Assertions.assertEquals(user.getId(), users.get(0).getId());
     }
 
     @Test

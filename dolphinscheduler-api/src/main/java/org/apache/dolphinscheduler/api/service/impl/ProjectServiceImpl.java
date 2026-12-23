@@ -403,7 +403,6 @@ public class ProjectServiceImpl extends BaseServiceImpl implements ProjectServic
         project.setName(projectName);
         project.setDescription(desc);
         project.setUpdateTime(new Date());
-        project.setUserId(user.getId());
         boolean update = projectDao.updateById(project);
         if (update) {
             log.info("Project is updated and id is :{}", project.getId());

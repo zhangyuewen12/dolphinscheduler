@@ -27,11 +27,9 @@ import org.apache.dolphinscheduler.plugin.datasource.hive.security.UserGroupInfo
 import org.apache.dolphinscheduler.spi.datasource.BaseConnectionParam;
 import org.apache.dolphinscheduler.spi.enums.DbType;
 
-import sun.security.krb5.Config;
-
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hadoop.security.authentication.util.KerberosName;
 
-import java.lang.reflect.Field;
 import java.sql.Connection;
 import java.sql.SQLException;
 
@@ -58,15 +56,7 @@ public class HivePooledDataSourceClient extends BasePooledDataSourceClient {
         Boolean kerberosStartupState = PropertyUtils.getBoolean(HADOOP_SECURITY_AUTHENTICATION_STARTUP_STATE, false);
         if (kerberosStartupState && StringUtils.isNotBlank(krb5File)) {
             System.setProperty(JAVA_SECURITY_KRB5_CONF, krb5File);
-            try {
-                Config.refresh();
-                Class<?> kerberosName = Class.forName("org.apache.hadoop.security.authentication.util.KerberosName");
-                Field field = kerberosName.getDeclaredField("defaultRealm");
-                field.setAccessible(true);
-                field.set(null, Config.getInstance().getDefaultRealm());
-            } catch (Exception e) {
-                throw new RuntimeException("Update Kerberos environment failed.", e);
-            }
+            KerberosName.resetDefaultRealm();
         }
     }
 

@@ -40,8 +40,8 @@ import org.apache.dolphinscheduler.dao.entity.User;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -57,7 +57,7 @@ public class AlertPluginInstanceControllerTest extends AbstractControllerTest {
     private static final Result expectResponseContent = JSONUtils.parseObject(
             "{\"code\":0,\"msg\":\"success\",\"data\":\"null\",\"success\":true,\"failed\":false}", Result.class);
 
-    @MockBean(name = "alertPluginInstanceServiceImpl")
+    @MockitoBean(name = "alertPluginInstanceServiceImpl")
     private AlertPluginInstanceService alertPluginInstanceService;
 
     @BeforeAll

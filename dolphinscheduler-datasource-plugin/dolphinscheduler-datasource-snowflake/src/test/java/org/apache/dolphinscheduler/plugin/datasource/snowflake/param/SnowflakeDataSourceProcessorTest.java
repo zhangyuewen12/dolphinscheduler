@@ -48,8 +48,7 @@ public class SnowflakeDataSourceProcessorTest {
         Map<String, String> other = new HashMap<>();
         other.put("serverTimezone", "Asia/Shanghai");
         snowflakeDatasourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(snowflakeDatasourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(snowflakeDatasourceParamDTO));
     }
 
     @Test

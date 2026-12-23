@@ -97,13 +97,7 @@ public class LoggerServiceTest {
         // TASK_INSTANCE_NOT_FOUND
         Assertions.assertEquals(Status.TASK_INSTANCE_NOT_FOUND.getCode(), result.getCode().intValue());
 
-        try {
-            // HOST NOT FOUND OR ILLEGAL
-            result = loggerService.queryLog(loginUser, 1, 1, 1);
-        } catch (RuntimeException e) {
-            Assertions.assertTrue(true);
-            logger.error("testQueryDataSourceList error {}", e.getMessage());
-        }
+        result = loggerService.queryLog(loginUser, 1, 1, 1);
         Assertions.assertEquals(Status.TASK_INSTANCE_HOST_IS_NULL.getCode(), result.getCode().intValue());
 
         // PROJECT_NOT_EXIST

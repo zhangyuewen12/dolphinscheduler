@@ -54,8 +54,7 @@ public class DataSourceUtilsTest {
         other.put("queryTimeout", "-1");
         other.put("characterEncoding", "utf8");
         dorisDatasourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(dorisDatasourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(dorisDatasourceParamDTO));
         Assertions.assertEquals("localhost,localhost1", dorisDatasourceParamDTO.getHost());
     }
 

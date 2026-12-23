@@ -31,9 +31,11 @@ import org.apache.dolphinscheduler.api.service.impl.BaseServiceImpl;
 import org.apache.dolphinscheduler.api.service.impl.ProjectServiceImpl;
 import org.apache.dolphinscheduler.api.utils.PageInfo;
 import org.apache.dolphinscheduler.api.utils.Result;
+import org.apache.dolphinscheduler.common.constants.Constants;
 import org.apache.dolphinscheduler.common.enums.AuthorizationType;
 import org.apache.dolphinscheduler.common.enums.UserType;
 import org.apache.dolphinscheduler.dao.entity.Project;
+import org.apache.dolphinscheduler.dao.entity.ProjectUser;
 import org.apache.dolphinscheduler.dao.entity.User;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.repository.ProjectDao;
@@ -280,13 +282,19 @@ public class ProjectServiceTest {
         result = projectService.update(loginUser, 2L, "test", "desc");
         Assertions.assertEquals(Status.USER_NOT_EXIST.getCode(), result.getCode().intValue());
 
-        // success
-        Mockito.when(userDao.queryById(Mockito.any())).thenReturn(new User());
-        project.setUserId(1);
-        Mockito.when(projectDao.updateById(Mockito.any(Project.class))).thenReturn(true);
+        // Updating a shared project keeps its original owner.
+        Mockito.when(userDao.queryById(loginUser.getId())).thenReturn(loginUser);
+        Project sharedProject = getProject();
+        sharedProject.setUserId(2);
+        Mockito.when(projectDao.queryByCode(2L)).thenReturn(sharedProject);
+        ProjectUser writePermission = new ProjectUser();
+        writePermission.setPerm(Constants.DEFAULT_ADMIN_PERMISSION);
+        Mockito.when(projectUserDao.queryProjectRelation(sharedProject.getId(), loginUser.getId()))
+                .thenReturn(writePermission);
+        Mockito.when(projectDao.updateById(sharedProject)).thenReturn(true);
         result = projectService.update(loginUser, 2L, "test", "desc");
-        logger.info(result.toString());
         Assertions.assertEquals(Status.SUCCESS.getCode(), result.getCode().intValue());
+        Assertions.assertEquals(2, sharedProject.getUserId());
 
     }
 

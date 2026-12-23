@@ -24,6 +24,7 @@ import static org.apache.dolphinscheduler.api.enums.Status.USER_LOGIN_FAILURE;
 
 import org.apache.dolphinscheduler.api.configuration.ApiConfig;
 import org.apache.dolphinscheduler.api.configuration.OAuth2Configuration;
+import org.apache.dolphinscheduler.api.configuration.OAuth2Configuration.OAuth2ClientProperties;
 import org.apache.dolphinscheduler.api.enums.Status;
 import org.apache.dolphinscheduler.api.exceptions.ApiException;
 import org.apache.dolphinscheduler.api.security.Authenticator;
@@ -34,9 +35,11 @@ import org.apache.dolphinscheduler.api.service.SessionService;
 import org.apache.dolphinscheduler.api.service.UsersService;
 import org.apache.dolphinscheduler.api.utils.Result;
 import org.apache.dolphinscheduler.common.constants.Constants;
+import org.apache.dolphinscheduler.common.enums.Flag;
 import org.apache.dolphinscheduler.common.enums.UserType;
 import org.apache.dolphinscheduler.common.model.OkHttpRequestHeaderContentType;
 import org.apache.dolphinscheduler.common.model.OkHttpRequestHeaders;
+import org.apache.dolphinscheduler.common.model.OkHttpResponse;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
 import org.apache.dolphinscheduler.common.utils.OkHttpUtils;
 import org.apache.dolphinscheduler.dao.entity.Session;
@@ -55,15 +58,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
-
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -72,12 +71,17 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 @Tag(name = "LOGIN_TAG")
 @RestController
@@ -127,6 +131,10 @@ public class LoginController extends BaseController {
                         @RequestParam(value = "userPassword") String userPassword,
                         HttpServletRequest request,
                         HttpServletResponse response) {
+        if (usesGithubLogin() && !"admin".equals(userName)) {
+            response.setStatus(HttpStatus.SC_FORBIDDEN);
+            return error(USER_LOGIN_FAILURE.getCode(), USER_LOGIN_FAILURE.getMsg());
+        }
         // user name check
         if (StringUtils.isEmpty(userName)) {
             return error(Status.USER_NAME_NULL.getCode(),
@@ -203,17 +211,29 @@ public class LoginController extends BaseController {
         response.setStatus(HttpStatus.SC_OK);
     }
 
+    private boolean usesGithubLogin() {
+        return oAuth2Configuration != null && oAuth2Configuration.isGithubWithAdminPassword();
+    }
+
     @Operation(summary = "getOauth2Provider", description = "GET_OAUTH2_PROVIDER")
     @GetMapping("oauth2-provider")
-    public Result<List<OAuth2Configuration.OAuth2ClientProperties>> oauth2Provider() {
+    public Result<List<OAuth2ClientProperties>> oauth2Provider() {
         if (oAuth2Configuration == null) {
             return Result.success(new ArrayList<>());
         }
 
-        Collection<OAuth2Configuration.OAuth2ClientProperties> values = oAuth2Configuration.getProvider().values();
-        List<OAuth2Configuration.OAuth2ClientProperties> providers = values.stream().map(e -> {
-            OAuth2Configuration.OAuth2ClientProperties oAuth2ClientProperties =
-                    new OAuth2Configuration.OAuth2ClientProperties();
+        if (usesGithubLogin()) {
+            OAuth2ClientProperties github = new OAuth2ClientProperties();
+            github.setProvider("GitHub");
+            github.setAdminPassword(true);
+            github.setAuthorizationUri("/dolphinscheduler/oauth2/authorization/github");
+            return Result.success(List.of(github));
+        }
+
+        Collection<OAuth2ClientProperties> values = oAuth2Configuration.getProvider().values();
+        List<OAuth2ClientProperties> providers = values.stream().map(e -> {
+            OAuth2ClientProperties oAuth2ClientProperties =
+                    new OAuth2ClientProperties();
             oAuth2ClientProperties.setAuthorizationUri(e.getAuthorizationUri());
             oAuth2ClientProperties.setRedirectUri(e.getRedirectUri());
             oAuth2ClientProperties.setClientId(e.getClientId());
@@ -252,57 +272,114 @@ public class LoginController extends BaseController {
     @SneakyThrows
     @Operation(summary = "redirectToOauth2", description = "REDIRECT_TO_OAUTH2_LOGIN")
     @GetMapping("redirect/login/oauth2")
-    public void loginByAuth2(@RequestParam String code, @RequestParam String provider,
+    public void loginByAuth2(@RequestParam(required = false) String code,
+                             @RequestParam(defaultValue = "github") String provider,
                              HttpServletRequest request, HttpServletResponse response) {
-        OAuth2Configuration.OAuth2ClientProperties oAuth2ClientProperties =
-                oAuth2Configuration.getProvider().get(provider);
+        boolean github = usesGithubLogin();
+        if (oAuth2Configuration == null || (github && !"github".equals(provider))) {
+            response.sendError(HttpStatus.SC_FORBIDDEN);
+            return;
+        }
+        OAuth2ClientProperties client = oAuth2Configuration.getProvider().get(provider);
+        if (client == null) {
+            response.sendError(HttpStatus.SC_BAD_REQUEST);
+            return;
+        }
+        if (github) {
+            HttpSession browser = request.getSession(false);
+            String state = request.getParameter("state");
+            if (StringUtils.isBlank(state) || browser == null || !state.equals(browser.getAttribute("github.state"))) {
+                response.sendError(HttpStatus.SC_FORBIDDEN);
+                return;
+            }
+            browser.removeAttribute("github.state");
+        }
+
+        String callback = client.getCallbackUrl();
+        String denied = callback + "?authType=oauth2&error=access_denied";
+        if (StringUtils.isBlank(code)) {
+            response.sendRedirect(denied);
+            return;
+        }
         try {
-            Map<String, String> tokenRequestHeader = new HashMap<>();
-            tokenRequestHeader.put("Accept", "application/json");
-            Map<String, Object> requestBody = new HashMap<>(16);
-            requestBody.put("client_secret", oAuth2ClientProperties.getClientSecret());
-            HashMap<String, Object> requestParamsMap = new HashMap<>();
-            requestParamsMap.put("client_id", oAuth2ClientProperties.getClientId());
-            requestParamsMap.put("code", code);
-            requestParamsMap.put("grant_type", "authorization_code");
-            requestParamsMap.put("redirect_uri",
-                    String.format("%s?provider=%s", oAuth2ClientProperties.getRedirectUri(), provider));
-            OkHttpRequestHeaders okHttpRequestHeadersPost = new OkHttpRequestHeaders();
-            okHttpRequestHeadersPost.setHeaders(tokenRequestHeader);
-            okHttpRequestHeadersPost.setOkHttpRequestHeaderContentType(OkHttpRequestHeaderContentType.APPLICATION_JSON);
-
-            String tokenJsonStr = OkHttpUtils.post(oAuth2ClientProperties.getTokenUri(), okHttpRequestHeadersPost,
-                    requestParamsMap, requestBody, Constants.HTTP_CONNECT_TIMEOUT, Constants.HTTP_CONNECT_TIMEOUT,
-                    Constants.HTTP_CONNECT_TIMEOUT).getBody();
-            String accessToken = JSONUtils.getNodeString(tokenJsonStr, "access_token");
-            Map<String, String> userInfoRequestHeaders = new HashMap<>();
-            userInfoRequestHeaders.put("Accept", "application/json");
-            Map<String, Object> userInfoQueryMap = new HashMap<>();
-            userInfoQueryMap.put("access_token", accessToken);
-            userInfoRequestHeaders.put("Authorization", "Bearer " + accessToken);
-            OkHttpRequestHeaders okHttpRequestHeadersGet = new OkHttpRequestHeaders();
-            okHttpRequestHeadersGet.setHeaders(userInfoRequestHeaders);
-
-            String userInfoJsonStr = OkHttpUtils.get(oAuth2ClientProperties.getUserInfoUri(),
-                    okHttpRequestHeadersGet,
-                    userInfoQueryMap,
-                    Constants.HTTP_CONNECT_TIMEOUT,
-                    Constants.HTTP_CONNECT_TIMEOUT,
-                    Constants.HTTP_CONNECT_TIMEOUT).getBody();
-            String username = JSONUtils.getNodeString(userInfoJsonStr, "login");
-            User user = usersService.getUserByUserName(username);
-            if (user == null) {
-                user = usersService.createUser(UserType.GENERAL_USER, username, null);
+            String redirectUri = github ? client.getRedirectUri() : client.getRedirectUri() + "?provider=" + provider;
+            String username = fetchOAuthUsername(client, provider, code, redirectUri);
+            if (StringUtils.isBlank(username) || (github && "admin".equalsIgnoreCase(username))) {
+                response.sendRedirect(denied);
+                return;
+            }
+            User user = findOrCreateOAuthUser(username);
+            if (user == null || (github && (user.getState() != Flag.YES.ordinal()
+                    || user.getUserType() != UserType.GENERAL_USER))) {
+                response.sendRedirect(denied);
+                return;
             }
             Session session = sessionService.createSessionIfAbsent(user);
-            response.setStatus(HttpStatus.SC_MOVED_TEMPORARILY);
-            response.sendRedirect(String.format("%s?sessionId=%s&authType=%s", oAuth2ClientProperties.getCallbackUrl(),
-                    session.getId(), "oauth2"));
+            if (github) {
+                Cookie cookie = new Cookie(Constants.SESSION_ID, session.getId());
+                cookie.setHttpOnly(true);
+                // Match the password login cookie so a stale, more specific session cannot take precedence.
+                String path = StringUtils.defaultIfEmpty(request.getContextPath(), "/");
+                cookie.setPath(path);
+                cookie.setSecure(request.isSecure());
+                response.addCookie(cookie);
+                if (!"/".equals(path)) {
+                    Cookie previous = new Cookie(Constants.SESSION_ID, "");
+                    previous.setPath("/");
+                    previous.setMaxAge(0);
+                    previous.setHttpOnly(true);
+                    previous.setSecure(request.isSecure());
+                    response.addCookie(previous);
+                }
+                response.sendRedirect(callback + "?authType=github");
+            } else {
+                response.sendRedirect(callback + "?sessionId=" + session.getId() + "&authType=oauth2");
+            }
         } catch (Exception ex) {
-            log.error(ex.getMessage(), ex);
-            response.setStatus(HttpStatus.SC_MOVED_TEMPORARILY);
-            response.sendRedirect(String.format("%s?authType=%s&error=%s", oAuth2ClientProperties.getCallbackUrl(),
-                    "oauth2", "oauth2 auth error"));
+            log.error("OAuth login failed", ex);
+            response.sendRedirect(callback + "?authType=oauth2&error=oauth2 auth error");
+        }
+    }
+
+    private String fetchOAuthUsername(OAuth2ClientProperties client, String provider, String code,
+                                      String redirectUri) throws IOException {
+        int timeout = Constants.HTTP_CONNECT_TIMEOUT;
+        OkHttpRequestHeaders headers = new OkHttpRequestHeaders();
+        headers.setHeaders(Map.of("Accept", "application/json"));
+        headers.setOkHttpRequestHeaderContentType(OkHttpRequestHeaderContentType.APPLICATION_JSON);
+        Map<String, Object> body = new HashMap<>();
+        body.put("client_secret", client.getClientSecret());
+        // Preserve the original token endpoint parameter placement for other providers.
+        Map<String, Object> query = new HashMap<>();
+        Map<String, Object> params = "github".equalsIgnoreCase(provider) ? body : query;
+        params.put("client_id", client.getClientId());
+        params.put("code", code);
+        params.put("grant_type", "authorization_code");
+        params.put("redirect_uri", redirectUri);
+        OkHttpResponse token = OkHttpUtils.post(client.getTokenUri(), headers, query, body, timeout, timeout, timeout);
+        String accessToken = JSONUtils.getNodeString(token.getBody(), "access_token");
+        if (token.getStatusCode() != HttpStatus.SC_OK || StringUtils.isBlank(accessToken)) {
+            throw new IllegalStateException("OAuth token exchange failed");
+        }
+        OkHttpRequestHeaders userHeaders = new OkHttpRequestHeaders();
+        userHeaders.setHeaders(Map.of("Accept", "application/json", "Authorization", "Bearer " + accessToken));
+        OkHttpResponse info = OkHttpUtils.get(client.getUserInfoUri(), userHeaders, Map.of(), timeout, timeout, timeout);
+        if (info.getStatusCode() != HttpStatus.SC_OK) {
+            throw new IllegalStateException("OAuth user lookup failed");
+        }
+        return JSONUtils.getNodeString(info.getBody(), "login");
+    }
+
+    private User findOrCreateOAuthUser(String username) {
+        User user = usersService.getUserByUserName(username);
+        if (user != null) {
+            return user;
+        }
+        try {
+            return usersService.createUser(UserType.GENERAL_USER, username, null);
+        } catch (DuplicateKeyException concurrentLogin) {
+            // A concurrent first login inserted the same unique username.
+            return usersService.getUserByUserName(username);
         }
     }
 
@@ -377,6 +454,22 @@ public class LoginController extends BaseController {
     @GetMapping("/oauth2/authorization/{providerId}")
     public void redirectToOidc(@PathVariable String providerId, HttpServletRequest request,
                                HttpServletResponse response) throws IOException {
+
+        if (usesGithubLogin()) {
+            if (!"github".equals(providerId)) {
+                response.sendError(HttpStatus.SC_FORBIDDEN);
+                return;
+            }
+            OAuth2ClientProperties github = oAuth2Configuration.getProvider().get("github");
+            String state = UUID.randomUUID().toString();
+            request.getSession().setAttribute("github.state", state);
+            response.sendRedirect(UriComponentsBuilder.fromUriString(github.getAuthorizationUri())
+                    .queryParam("client_id", github.getClientId())
+                    .queryParam("redirect_uri", github.getRedirectUri())
+                    .queryParam("state", state)
+                    .build().encode().toUriString());
+            return;
+        }
 
         // Validate the providerId before using it
         if (oidcConfigProperties == null || oidcConfigProperties.getProviders() == null

@@ -16,6 +16,8 @@
  */
 
 import { useRouter, useRoute } from 'vue-router'
+import { replaceAfterLogin } from '@/router'
+import { useI18n } from 'vue-i18n'
 import {
   clearCookie,
   getOauth2Provider,
@@ -35,44 +37,49 @@ import { useRouteStore } from '@/store/route/route'
 import { useTimezoneStore } from '@/store/timezone/timezone'
 import cookies from 'js-cookie'
 import { queryBaseDir } from '@/service/modules/resources'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export function useLogin(state: any) {
+  const { t } = useI18n()
   const router: Router = useRouter()
   const userStore = useUserStore()
   const routeStore = useRouteStore()
   const timezoneStore = useTimezoneStore()
   const route = useRoute()
+  const finishLogin = async () => {
+    const user: UserInfoRes = await getUserInfo()
+    userStore.setUserInfo(user)
+    timezoneStore.setTimezone(user.timeZone || 'UTC')
+    userStore.setBaseResDir(await queryBaseDir({ type: 'FILE' }))
+    const path = routeStore.lastRoute
+    const target =
+      path?.startsWith('/') && !path.startsWith('//') && !path.includes('\\')
+        ? router.resolve(path)
+        : null
+    await replaceAfterLogin(
+      target?.name && target.name !== 'login' ? target.fullPath : '/home'
+    )
+  }
+
   const handleLogin = () => {
     state.loginFormRef.validate(async (valid: any) => {
       if (!valid) {
-        const loginRes: LoginRes = await login({ ...state.loginForm })
+        // The response interceptor displays the server's validation message.
+        const loginRes: LoginRes = await login({ ...state.loginForm }).catch(
+          () => null
+        )
+        if (!loginRes) return
         await userStore.setSessionId(loginRes.sessionId)
         await userStore.setSecurityConfigType(loginRes.securityConfigType)
         cookies.set('sessionId', loginRes.sessionId, { path: '/' })
 
-        const userInfoRes: UserInfoRes = await getUserInfo()
-        await userStore.setUserInfo(userInfoRes)
-
-        const baseResDir = await queryBaseDir({
-          type: 'FILE'
-        })
-        await userStore.setBaseResDir(baseResDir)
-
-        const timezone = userInfoRes.timeZone ? userInfoRes.timeZone : 'UTC'
-        await timezoneStore.setTimezone(timezone)
-
-        const path = routeStore.lastRoute
-
-        router.push({ path: path || 'home' })
+        await finishLogin()
       }
     })
   }
 
-  const handleGetOAuth2Provider = () => {
-    getOauth2Provider().then((res: Array<OAuth2Provider> | []) => {
-      oauth2Providers.value = res
-    })
+  const handleGetOAuth2Provider = async () => {
+    oauth2Providers.value = await getOauth2Provider()
   }
 
   const handleGetOidcProviders = () => {
@@ -84,6 +91,10 @@ export function useLogin(state: any) {
   const oauth2Providers = ref<Array<OAuth2Provider> | []>([])
   const oidcProviders = ref<Array<OidcProvider> | []>([])
 
+  const github = computed(() =>
+    oauth2Providers.value.find((provider) => provider.adminPassword)
+  )
+
   const gotoOAuth2Page = async (oauth2Provider: OAuth2Provider) => {
     await clearCookie()
     window.location.href =
@@ -92,27 +103,40 @@ export function useLogin(state: any) {
   }
 
   const handleRedirect = async () => {
-    const authType = route.query.authType
-    if (authType) {
-      if (authType === 'oauth2' || authType === 'oidc') {
-        const sessionId = route.query.sessionId
-        if (sessionId) {
-          cookies.set('sessionId', String(sessionId), { path: '/' })
-          const userInfoRes: UserInfoRes = await getUserInfo()
-          await userStore.setUserInfo(userInfoRes)
-          const timezone = userInfoRes.timeZone ? userInfoRes.timeZone : 'UTC'
-          await timezoneStore.setTimezone(timezone)
-          router.push('home')
-        }
-        const error = route.query.error
-        if (error) {
-          window.$message.error(String(error))
-        }
+    const { authType, sessionId, error } = route.query
+    if (github.value) {
+      if (error) {
+        window.$message.error(
+          error === 'access_denied'
+            ? t('login.githubDenied')
+            : t('login.githubSessionFailed')
+        )
+        return
       }
+      if (authType !== 'github') return
+      userStore.$reset()
+      cookies.remove('sessionId', { path: '/' })
+      try {
+        await finishLogin()
+      } catch {
+        window.$message.error(t('login.githubSessionFailed'))
+      }
+      return
+    }
+    if (authType !== 'oauth2' && authType !== 'oidc') return
+    if (error) {
+      window.$message.error(String(error))
+    } else if (sessionId) {
+      cookies.set('sessionId', String(sessionId), { path: '/' })
+      const user: UserInfoRes = await getUserInfo()
+      userStore.setUserInfo(user)
+      timezoneStore.setTimezone(user.timeZone || 'UTC')
+      router.push('/home')
     }
   }
 
   return {
+    github,
     handleLogin,
     handleGetOAuth2Provider,
     handleGetOidcProviders,

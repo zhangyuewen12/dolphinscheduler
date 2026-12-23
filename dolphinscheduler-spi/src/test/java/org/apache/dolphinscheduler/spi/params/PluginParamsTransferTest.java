@@ -184,9 +184,7 @@ public class PluginParamsTransferTest {
                 + ",\"disabled\":false},{\"label\":\"text\",\"value\":\"text\",\"disabled\":false},{\"label\""
                 + ":\"attachment\",\"value\":\"attachment\",\"disabled\":false},{\"label\":\"tableattachment\""
                 + ",\"value\":\"tableattachment\",\"disabled\":false}]}]";
-        String paramsJsonElement = JSONUtils.toJsonString(paramsJson);
-        String paramsAssertJsonElement = JSONUtils.toJsonString(paramsJsonAssert);
-        Assertions.assertEquals(paramsJsonElement, paramsAssertJsonElement);
+        Assertions.assertEquals(JSONUtils.parseArray(paramsJsonAssert), JSONUtils.parseArray(paramsJson));
     }
 
     @Test

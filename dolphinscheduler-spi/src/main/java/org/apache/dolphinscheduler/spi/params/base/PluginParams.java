@@ -189,6 +189,7 @@ public class PluginParams {
         return name;
     }
 
+    @JsonProperty(STRING_PLUGIN_PARAM_PROPS)
     public ParamsProps getProps() {
         return props;
     }

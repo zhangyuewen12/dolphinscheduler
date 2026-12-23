@@ -40,8 +40,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -50,13 +50,13 @@ public class WorkerGroupControllerTest extends AbstractControllerTest {
 
     private static final Logger logger = LoggerFactory.getLogger(WorkerGroupControllerTest.class);
 
-    @MockBean(name = "workerGroupDao")
+    @MockitoBean(name = "workerGroupDao")
     private WorkerGroupDao workerGroupDao;
 
-    @MockBean
+    @MockitoBean
     private WorkflowInstanceDao workflowInstanceDao;
 
-    @MockBean(name = "registryClient")
+    @MockitoBean(name = "registryClient")
     private RegistryClient registryClient;
 
     @Test

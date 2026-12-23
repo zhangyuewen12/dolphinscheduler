@@ -66,10 +66,10 @@ const Content = defineComponent({
     })
 
     watch(
-      () => route.path,
+      () => route.fullPath,
       () => {
         if (route.path !== '/login') {
-          routeStore.setLastRoute(route.path)
+          routeStore.setLastRoute(route.fullPath)
 
           state.isShowSide = route.meta.showSide as boolean
           if (route.matched[1].path === '/projects/:projectCode') {

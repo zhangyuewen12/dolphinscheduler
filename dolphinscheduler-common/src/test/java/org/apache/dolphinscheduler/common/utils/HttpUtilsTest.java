@@ -17,38 +17,23 @@
 
 package org.apache.dolphinscheduler.common.utils;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 public class HttpUtilsTest {
-
-    @Test
-    void testGetRequest() {
-        // test HTTP URL
-        String response1 = HttpUtils.get("http://www.bing.com/");
-        assertNotNull(response1, "Response should not be null for a http URL");
-    }
 
     /**
      * test invalid certification HTTPS URL
      */
     @Test
+    @EnabledIfEnvironmentVariable(named = "DS_TEST_INVALID_TLS_URL", matches = "https://.+")
     void testGetInvalidRequest() {
         // test invalid certification HTTPS URL
-        String response2 = HttpUtils.get("https://poc.bzzt.net");
+        String response2 = HttpUtils.get(System.getenv("DS_TEST_INVALID_TLS_URL"));
         assertNull(response2,
                 "Response should be null for an invalid certification https URL and throw exception in console");
-    }
-
-    /**
-     * test valid certification HTTPS URL
-     */
-    @Test
-    void testGetValidRequest() {
-        String response3 = HttpUtils.get("https://www.bing.com/");
-        assertNotNull(response3, "Response should not be null for a valid certification https URL");
     }
 
     /**

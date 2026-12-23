@@ -215,7 +215,7 @@ BSD licenses
 The following components are provided under a BSD license. See project link for details.
 The text of each license is also included at licenses/LICENSE-[project].txt.
 
-    asm 9.6: https://gitlab.ow2.org/asm/asm, BSD 3-Clause
+    asm 9.9: https://gitlab.ow2.org/asm/asm, BSD 3-Clause
     dnsjava 2.1.7: https://mvnrepository.com/artifact/dnsjava/dnsjava/2.1.7, BSD 2-clause
     jakarta.activation-api 1.2.2: https://github.com/eclipse-ee4j/jaf/blob/1.2.2/LICENSE.md, BSD 3-clause
     jakarta.xml.bind-api 2.3.3: https://github.com/eclipse-ee4j/jaxb-api/blob/2.3.3/LICENSE.md, BSD 3-clause
@@ -336,6 +336,12 @@ HdrHistogram 2.1.12:	https://github.com/HdrHistogram/HdrHistogram , CC0-1.0 and 
 
 
 ========================================================================
+GPL 2.0 with the Classpath Exception
+========================================================================
+
+The binary distribution includes OpenJDK Nashorn 15.4 as a separate JAR.
+See https://github.com/openjdk/nashorn and licenses/LICENSE-nashorn.txt.
+
 UI related licenses
 ========================================================================
 

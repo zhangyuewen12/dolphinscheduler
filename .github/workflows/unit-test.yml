@@ -202,7 +202,7 @@ jobs:
           submodules: true
           fetch-depth: 0
 
-      - name: Download all jacoco exec files (Java 11)
+      - name: Download all jacoco exec files (Java 17)
         uses: actions/download-artifact@v8
         with:
           pattern: jacoco-exec-java17-*

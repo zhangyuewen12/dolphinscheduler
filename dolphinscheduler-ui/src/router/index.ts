@@ -21,7 +21,9 @@ import {
   NavigationGuardNext,
   RouteLocationNormalized
 } from 'vue-router'
+import { isAxiosError } from 'axios'
 import routes from './routes'
+import { useRouteStore } from '@/store/route/route'
 import { useUserStore } from '@/store/user/user'
 import type { UserInfoRes } from '@/service/modules/users/types'
 
@@ -35,6 +37,18 @@ const router = createRouter({
   ),
   routes
 })
+
+// Only the navigation started by finishLogin may reuse its fresh user lookup.
+let loginTarget: { path: string; user: object } | undefined
+
+export async function replaceAfterLogin(path: string) {
+  loginTarget = { path, user: useUserStore().getUserInfo }
+  try {
+    await router.replace(path)
+  } finally {
+    loginTarget = undefined
+  }
+}
 
 interface metaData {
   title?: string
@@ -54,6 +68,26 @@ router.beforeEach(
   ) => {
     NProgress.start()
     const userStore = useUserStore()
+    const justLoggedIn =
+      from.name === 'login' &&
+      to.fullPath === loginTarget?.path &&
+      userStore.getUserInfo === loginTarget.user
+    loginTarget = undefined
+    if (!justLoggedIn && to.name !== 'login' && to.fullPath !== from.fullPath) {
+      // Load the API after Pinia is installed. The HTTP interceptor redirects expired sessions.
+      const { getUserInfo } = await import('@/service/modules/users')
+      try {
+        userStore.setUserInfo(await getUserInfo())
+      } catch (error) {
+        const status = isAxiosError(error) ? error.response?.status : undefined
+        if (status === 401 && to.matched.length) {
+          useRouteStore().setLastRoute(to.fullPath)
+        }
+        NProgress.done()
+        if (status === 401 || status === 504) return next(false)
+        return next({ name: 'login', query: { error: 'session_check_failed' } })
+      }
+    }
     const metaData: metaData = to.meta
     if (
       metaData.auth?.includes('ADMIN_USER') &&

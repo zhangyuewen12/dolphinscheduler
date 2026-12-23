@@ -54,8 +54,7 @@ public class DataSourceUtilsTest {
         other.put("queryTimeout", "-1");
         other.put("characterEncoding", "utf8");
         mysqlDatasourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(mysqlDatasourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(mysqlDatasourceParamDTO));
     }
     @Test
     public void testCheckIpv6DatasourceParam() {
@@ -67,8 +66,7 @@ public class DataSourceUtilsTest {
         other.put("queryTimeout", "-1");
         other.put("characterEncoding", "utf8");
         mysqlDatasourceParamDTO.setOther(other);
-        DataSourceUtils.checkDatasourceParam(mysqlDatasourceParamDTO);
-        Assertions.assertTrue(true);
+        Assertions.assertDoesNotThrow(() -> DataSourceUtils.checkDatasourceParam(mysqlDatasourceParamDTO));
     }
     @Test
     public void testBuildConnectionParams() {

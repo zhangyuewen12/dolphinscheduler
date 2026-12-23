@@ -29,24 +29,22 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Disabled("The test case makes no sense")
 public class MailUtilsTest {
 
     private static final Logger logger = LoggerFactory.getLogger(MailUtilsTest.class);
-    static MailSender mailSender;
-    private static Map<String, String> emailConfig = new HashMap<>();
+    private MailSender mailSender;
+    private final Map<String, String> emailConfig = new HashMap<>();
 
-    @BeforeAll
-    public static void initEmailConfig() {
+    @BeforeEach
+    void initEmailConfig() {
         emailConfig.put("mail.protocol", "smtp");
-        emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_HOST, "xxx.xxx.com");
-        emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_PORT, "25");
+        emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_HOST, "127.0.0.1");
+        emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_PORT, "0");
         emailConfig.put(MailParamsConstants.NAME_MAIL_SENDER, "xxx1.xxx.com");
         emailConfig.put(MailParamsConstants.NAME_MAIL_USER, "xxx2.xxx.com");
         emailConfig.put(MailParamsConstants.NAME_MAIL_PASSWD, "111111");
@@ -54,8 +52,8 @@ public class MailUtilsTest {
         emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_STARTTLS_ENABLE, "true");
         emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_SSL_ENABLE, "false");
         emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_SSL_TRUST, "false");
-        emailConfig.put(MailParamsConstants.NAME_PLUGIN_DEFAULT_EMAIL_RECEIVERS, "347801120@qq.com");
-        emailConfig.put(MailParamsConstants.NAME_PLUGIN_DEFAULT_EMAIL_RECEIVERCCS, "347801120@qq.com");
+        emailConfig.put(MailParamsConstants.NAME_PLUGIN_DEFAULT_EMAIL_RECEIVERS, "recipient@example.invalid");
+        emailConfig.put(MailParamsConstants.NAME_PLUGIN_DEFAULT_EMAIL_RECEIVERCCS, "recipient@example.invalid");
         emailConfig.put(AlertConstants.NAME_SHOW_TYPE, ShowType.TEXT.getDescp());
         mailSender = new MailSender(emailConfig);
     }
@@ -90,17 +88,12 @@ public class MailUtilsTest {
         emailConfig.put(MailParamsConstants.NAME_MAIL_USER, null);
         emailConfig.put(MailParamsConstants.NAME_MAIL_PASSWD, null);
         mailSender = new MailSender(emailConfig);
-        mailSender.sendMails(title, content);
+        Assertions.assertFalse(mailSender.sendMails(title, content).isSuccess());
 
-        try {
-            // test auth true and user null will throw exception
-            emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_AUTH, "true");
-            emailConfig.put(MailParamsConstants.NAME_MAIL_USER, null);
-            mailSender = new MailSender(emailConfig);
-            mailSender.sendMails(title, content);
-        } catch (Exception e) {
-            Assertions.assertTrue(e.getMessage().contains(MailParamsConstants.NAME_MAIL_USER));
-        }
+        emailConfig.put(MailParamsConstants.NAME_MAIL_SMTP_AUTH, "true");
+        NullPointerException error = Assertions.assertThrows(NullPointerException.class,
+                () -> new MailSender(emailConfig));
+        Assertions.assertTrue(error.getMessage().contains(MailParamsConstants.NAME_MAIL_USER));
 
         // test auth true and user && pwd not null will pass
         emailConfig.put(MailParamsConstants.NAME_MAIL_USER, "user");

@@ -40,15 +40,15 @@ import java.util.Collections;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
 public class WorkflowInstanceControllerTest extends AbstractControllerTest {
 
-    @MockBean
+    @MockitoBean
     private WorkflowInstanceService workflowInstanceService;
 
     @Test

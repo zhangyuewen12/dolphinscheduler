@@ -34,10 +34,8 @@ import io.grpc.ChannelCredentials;
 import io.grpc.InsecureChannelCredentials;
 import io.grpc.ManagedChannel;
 import io.grpc.MethodDescriptor;
-import io.grpc.netty.NettyChannelBuilder;
+import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
 import io.grpc.protobuf.ProtoUtils;
-import io.netty.channel.nio.NioEventLoopGroup;
-import io.netty.channel.socket.nio.NioSocketChannel;
 
 public class GrpcDynamicService {
 
@@ -179,11 +177,7 @@ public class GrpcDynamicService {
         }
 
         public static ManagedChannel createChannel(String targetAddr, ChannelCredentials channelCredentials) {
-            NioEventLoopGroup eventLoopGroup = new NioEventLoopGroup();
-            return NettyChannelBuilder.forTarget(targetAddr, channelCredentials)
-                    .eventLoopGroup(eventLoopGroup)
-                    .channelType(NioSocketChannel.class)
-                    .build();
+            return NettyChannelBuilder.forTarget(targetAddr, channelCredentials).build();
         }
     }
 

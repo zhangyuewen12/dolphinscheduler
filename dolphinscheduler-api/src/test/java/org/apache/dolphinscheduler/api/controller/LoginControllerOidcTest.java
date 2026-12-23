@@ -43,10 +43,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -64,13 +64,13 @@ public class LoginControllerOidcTest extends AbstractControllerTest {
     private final String providerId = "keycloak";
     private final String uiUrl = "http://ds.ui";
 
-    @MockBean
+    @MockitoBean
     private OidcAuthenticator oidcAuthenticator;
 
-    @MockBean
+    @MockitoBean
     private SessionService sessionService;
 
-    @MockBean
+    @MockitoBean
     private OidcConfigProperties oidcConfigProperties;
 
     @Autowired
@@ -298,7 +298,7 @@ public class LoginControllerOidcTest extends AbstractControllerTest {
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl(authUrl))
                 .andExpect(result -> {
-                    javax.servlet.http.HttpSession session = result.getRequest().getSession(false);
+                    jakarta.servlet.http.HttpSession session = result.getRequest().getSession(false);
                     Assertions.assertNotNull(session, "Session should exist");
                     Object storedState = session.getAttribute(Constants.SSO_LOGIN_USER_STATE);
                     Assertions.assertNotNull(storedState, "State should be stored in session");

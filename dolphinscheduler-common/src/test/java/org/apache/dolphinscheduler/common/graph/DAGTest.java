@@ -203,12 +203,7 @@ public class DAGTest {
         }
 
         try {
-            boolean addResult = graph.addEdge(4, 1);
-
-            if (!addResult) {
-                Assertions.assertTrue(true);
-            }
-
+            Assertions.assertFalse(graph.addEdge(4, 1));
             graph.addEdge(5, 1);
 
             Assertions.assertFalse(graph.hasCycle());

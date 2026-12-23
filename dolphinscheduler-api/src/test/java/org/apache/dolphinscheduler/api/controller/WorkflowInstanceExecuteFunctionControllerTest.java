@@ -48,8 +48,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -91,7 +91,7 @@ public class WorkflowInstanceExecuteFunctionControllerTest extends AbstractContr
     final ImmutableMap<String, Object> executeServiceResult =
             ImmutableMap.of(Constants.STATUS, Status.SUCCESS, Constants.DATA_LIST, "Test Data");
 
-    @MockBean(name = "executorServiceImpl")
+    @MockitoBean(name = "executorServiceImpl")
     private ExecutorService executorService;
 
     @Test
